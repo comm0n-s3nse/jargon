@@ -106,6 +106,26 @@ class SpokenTextTest {
     }
 
     @Test
+    fun japaneseHasNoSpacesAroundItsPhrases() {
+        assertEquals("今日は晴れです。", SpokenText.punctuation("今日は晴れですまる", lang = "ja").text)
+        assertEquals("今日は晴れです。", SpokenText.punctuation("今日は晴れです、まる。", lang = "ja").text)
+        assertEquals("今日は晴れです。", SpokenText.punctuation("今日は晴れです 丸", lang = "ja").text)
+        assertEquals("元気ですか？", SpokenText.punctuation("元気ですかはてな", lang = "ja").text)
+        assertEquals("すごい！", SpokenText.punctuation("すごいびっくりマーク", lang = "ja").text)
+        assertEquals("一行目\n二行目", SpokenText.punctuation("一行目改行二行目", lang = "ja").text)
+        assertEquals("。", SpokenText.punctuation("まる", lang = "ja").text)
+        assertEquals("、", SpokenText.punctuation("読点", lang = "ja").text)
+        // the hiragana forms end ordinary verbs: those stay words
+        assertEquals("会議が始まる", SpokenText.punctuation("会議が始まる", lang = "ja").text)
+        assertEquals("大きな丸い月", SpokenText.punctuation("大きな丸い月", lang = "ja").text)
+        assertEquals("ありがとう❤️", SpokenText.emoji("ありがとうハートの絵文字", "ja"))
+        assertEquals("ありがとう🙏", SpokenText.emoji("ありがとう、お願いの絵文字。", "ja"))
+        assertEquals("笑顔で挨拶", SpokenText.emoji("笑顔で挨拶", "ja")) // "smile" in speech is not the emoji
+        assertEquals("Hi 🙂", SpokenText.emoji("Hi smiley face", "ja")) // English travels
+        assertEquals("Hi!", SpokenText.punctuation("Hi exclamation point", lang = "ja").text)
+    }
+
+    @Test
     fun chatShorthandIsLowercase() {
         assertEquals("That was great lol", SpokenText.chatCase("That was great LOL"))
         assertEquals("imo it works", SpokenText.chatCase("IMO it works"))

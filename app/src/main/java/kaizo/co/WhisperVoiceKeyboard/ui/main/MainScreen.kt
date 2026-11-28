@@ -447,7 +447,7 @@ private fun SpokenPunctuationItem(prefs: android.content.SharedPreferences) {
             text = {
                 Column {
                     val lang = prefs.getString(kaizo.co.WhisperVoiceKeyboard.models.LANGUAGE_KEY, "en") ?: "en"
-                    SpokenText.marksFor(lang).forEach { m ->
+                    SpokenText.shownMarksFor(lang).forEach { m ->
                         Text("${m.mark}   “${m.label}”", modifier = Modifier.padding(vertical = 2.dp))
                     }
                     Text(stringResource(R.string.spoken_punctuation_list_note), modifier = Modifier.padding(top = 12.dp))

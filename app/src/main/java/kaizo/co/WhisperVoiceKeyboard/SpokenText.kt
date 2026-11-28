@@ -17,7 +17,7 @@ object SpokenText {
     data class Result(val text: String, val attachLeft: Boolean, val bare: Boolean = false)
 
     /** One mark, the way it is shown in the list, and the ways people say it (a regex). [edges]: also at the start or end of a dictation, not only on its own. */
-    data class SpokenMark(val label: String, val said: String, val mark: String, val edges: Boolean = true)
+    data class SpokenMark(val label: String, val said: String, val mark: String, val edges: Boolean = true, val after: String? = null)
 
     /** One emoji, the way it is shown in the list, and the ways people say it (a regex). */
     data class SpokenEmoji(val label: String, val said: String, val emoji: String)
@@ -63,6 +63,10 @@ object SpokenText {
         SpokenEmoji("see no evil", "see no evil|monkey (?:covering (?:its |his )?)?eyes|shy monkey", "🙈"),
     )
 
+    // Japanese: what must come right before a hiragana mark word, and the word for emoji
+    private const val JA_FINAL = """^|です|ます|だ|た|て|ね|よ|か|な|ん|い|う|る|の|[。、,.!?！？\s]"""
+    private const val JA_EMOJI = "の?(?:絵文字|えもじ|エモジ)"
+
     // Phrases of other languages, written the way their speakers name the marks and the pictures.
     // Drafted from dictionaries, not by native speakers yet: corrections welcome. Diacritics are
     // optional in the match, since the models often drop them.
@@ -78,6 +82,18 @@ object SpokenText {
             SpokenMark("hífen", "hífen|travessão", "-"),
             SpokenMark("reticências", "reticências", "..."),
             SpokenMark("nova linha", "nova linha|quebra de linha", "\n"),
+        ),
+        "ja" to listOf(
+            // the hiragana forms also end common verbs (始まる, 止まる), so they count only after a
+            // sentence-final syllable or a pause; the katakana and kanji forms stand on their own
+            SpokenMark("まる（句点）", "まる", "。", after = JA_FINAL),
+            SpokenMark("まる（句点）", "マル|丸|句点", "。"),
+            SpokenMark("てん（読点）", "てん", "、", after = JA_FINAL),
+            SpokenMark("てん（読点）", "テン|読点", "、"),
+            SpokenMark("はてな", "はてな|ハテナ|疑問符|クエスチョンマーク", "？"),
+            SpokenMark("びっくりマーク", "びっくりマーク|ビックリマーク|びっくりまーく|感嘆符", "！"),
+            SpokenMark("なかぐろ", "なかぐろ|中黒|中点", "・"),
+            SpokenMark("かいぎょう（改行）", "かいぎょう|改行", "\n"),
         ),
         "sl" to listOf(
             SpokenMark("vprašaj", "vprašaj", "?"),
@@ -120,6 +136,31 @@ object SpokenText {
             SpokenEmoji("sol emoji", "sol emoji", "☀️"),
             SpokenEmoji("macaco tapando os olhos", "macaco tapando os olhos", "🙈"),
         ),
+        "ja" to listOf(
+            // "〜の絵文字": the word "emoji" keeps 笑顔 or ハート in ordinary speech as they are
+            SpokenEmoji("笑顔の絵文字", "(?:笑顔|スマイル|にこにこ)$JA_EMOJI", "🙂"),
+            SpokenEmoji("ウインクの絵文字", "ウ[イィ]ンク$JA_EMOJI", "😉"),
+            SpokenEmoji("泣き笑いの絵文字", "泣き笑い$JA_EMOJI", "😂"),
+            SpokenEmoji("照れ笑いの絵文字", "照れ笑い$JA_EMOJI", "😅"),
+            SpokenEmoji("しかめっ面の絵文字", "しかめっ?面$JA_EMOJI", "😬"),
+            SpokenEmoji("泣き顔の絵文字", "泣き顔$JA_EMOJI", "😢"),
+            SpokenEmoji("呆れ顔の絵文字", "(?:呆れ顔|白目)$JA_EMOJI", "🙄"),
+            SpokenEmoji("やれやれの絵文字", "やれやれ$JA_EMOJI", "🤦"),
+            SpokenEmoji("お手上げの絵文字", "お手上げ$JA_EMOJI", "🤷"),
+            SpokenEmoji("いいねの絵文字", "(?:いいね|サムズアップ|グッド)$JA_EMOJI", "👍"),
+            SpokenEmoji("よくないねの絵文字", "(?:よくないね|サムズダウン|バッド)$JA_EMOJI", "👎"),
+            SpokenEmoji("拍手の絵文字", "拍手$JA_EMOJI", "👏"),
+            SpokenEmoji("お願いの絵文字", "(?:お願い|合掌)$JA_EMOJI", "🙏"),
+            SpokenEmoji("ハートの絵文字", "ハート$JA_EMOJI", "❤️"),
+            SpokenEmoji("炎の絵文字", "(?:炎|ファイ[アヤ]ー|火)$JA_EMOJI", "🔥"),
+            SpokenEmoji("クラッカーの絵文字", "(?:クラッカー|パーティー|お祝い)$JA_EMOJI", "🎉"),
+            SpokenEmoji("ドクロの絵文字", "(?:ドクロ|どくろ|骸骨)$JA_EMOJI", "💀"),
+            SpokenEmoji("ロケットの絵文字", "ロケット$JA_EMOJI", "🚀"),
+            SpokenEmoji("百点の絵文字", "(?:百点|100点|ひゃくてん)$JA_EMOJI", "💯"),
+            SpokenEmoji("キラキラの絵文字", "(?:キラキラ|きらきら)$JA_EMOJI", "✨"),
+            SpokenEmoji("太陽の絵文字", "(?:太陽|お日様)$JA_EMOJI", "☀️"),
+            SpokenEmoji("見ざるの絵文字", "(?:見ざる|目隠し猿)$JA_EMOJI", "🙈"),
+        ),
         "sl" to listOf(
             SpokenEmoji("nasmejan obraz", "nasmejan obraz", "🙂"),
             SpokenEmoji("pomežik", "pomežik|mežikajoč obraz", "😉"),
@@ -149,10 +190,14 @@ object SpokenText {
         ),
     )
 
-    private val LOCAL_SPACE = mapOf("pt" to "espaço", "sl" to "presledek")
+    private val LOCAL_SPACE = mapOf("pt" to "espaço", "sl" to "presledek", "ja" to "スペース|すぺーす")
+    // written without spaces between words: phrases are found inside the text, not between gaps
+    private val NO_SPACE_LANGS = setOf("ja", "zh", "yue")
 
     /** The marks in force for [lang]: its own first, then the English ones, which always work. */
     fun marksFor(lang: String): List<SpokenMark> = LOCAL_MARKS[code(lang)].orEmpty() + PUNCTUATION
+    /** The same, one row per label, for the list in settings. */
+    fun shownMarksFor(lang: String): List<SpokenMark> = marksFor(lang).distinctBy { it.label }
     fun emojiFor(lang: String): List<SpokenEmoji> = LOCAL_EMOJI[code(lang)].orEmpty() + EMOJI
     fun hasLocal(lang: String) = code(lang) in LOCAL_MARKS || code(lang) in LOCAL_EMOJI
 
@@ -175,18 +220,29 @@ object SpokenText {
     private class Rules(lang: String) {
         val marks = marksFor(lang)
         val emojis = emojiFor(lang)
+        /** Words are separated by spaces (not in Japanese or Chinese): phrases must sit between gaps. */
+        val spaced = lang !in NO_SPACE_LANGS
         private val edgeMarks = marks.filter { it.edges }
-        private val phrasesAll = marks.joinToString("|") { "(?:${loose(it.said)})" }
-        private val phrasesEdge = edgeMarks.joinToString("|") { "(?:${loose(it.said)})" }
-        private fun alt(mark: String) = marks.filter { it.mark == mark }.joinToString("|") { "(?:${loose(it.said)})" }
-        private fun alt(some: List<SpokenMark>) = some.joinToString("|") { "(?:${loose(it.said)})" }
-        val spaceOnly = Regex("""^\s*(?:space${LOCAL_SPACE[lang]?.let { "|" + fold(it) } ?: ""})[.,!?]*\s*$""", IC)
+        // a mark's pattern, with the guard on what comes before it when it has one; the guard is a
+        // lookbehind, so the text a group captures is the phrase alone
+        private fun pat(m: SpokenMark) = if (m.after != null) "(?:(?<=${m.after})(?:${loose(m.said)}))" else "(?:${loose(m.said)})"
+        private val phrasesAll = marks.joinToString("|") { pat(it) }
+        private val phrasesEdge = edgeMarks.joinToString("|") { pat(it) }
+        private fun alt(mark: String) = marks.filter { it.mark == mark }.joinToString("|") { pat(it) }
+        private fun alt(some: List<SpokenMark>) = some.joinToString("|") { pat(it) }
+        // the pieces that differ between spaced and unspaced writing
+        private val gap = if (spaced) """\s+""" else """[\s、,]*"""
+        private val notWord = if (spaced) """(?![\p{L}\p{N}])""" else ""
+        private val notWordBefore = if (spaced) """(?<![\p{L}\p{N}])""" else ""
+        private val closers = if (spaced) "[.,!?]" else "[.,!?。、！？]"
+        private val pauses = if (spaced) "[,;:]" else "[,;:、]"
+        val spaceOnly = Regex("""^\s*(?:space${LOCAL_SPACE[lang]?.let { "|" + fold(it) } ?: ""})$closers*\s*$""", IC)
         // "Question mark." / "Period, do you need anything" at the very start
-        val leading = Regex("""^\s*($phrasesEdge)(?![\p{L}\p{N}])[.,!?]*\s*""", IC)
+        val leading = Regex("""^\s*($phrasesEdge)$notWord$closers*\s*""", IC)
         // "...anything else question mark." / "...else, comma" at the very end
-        val trailing = Regex("""[.,;:]?\s+($phrasesEdge)(?![\p{L}\p{N}])[.,!?]*\s*$""", IC)
+        val trailing = Regex("""[.,;:。、]?$gap($phrasesEdge)$notWord$closers*\s*$""", IC)
         // the whole thing is one spoken mark
-        val only = Regex("""^\s*($phrasesAll)(?![\p{L}\p{N}])[.,!?]*\s*$""", IC)
+        val only = Regex("""^\s*($phrasesAll)$notWord$closers*\s*$""", IC)
         // "well hyphen known" between two words joins them: the one mark that belongs in the middle
         val joiner = Regex("""(?<=[\p{L}\p{N}])[\s,]+(?:${alt("-")})[\s,]+(?=[\p{L}\p{N}])""", IC)
         // "wait dot dot dot what" trails off in the middle: "wait... what"
@@ -194,24 +250,28 @@ object SpokenText {
         // "great news today, exclamation point. We leave at six": a sentence-ender the model closed
         // with its own punctuation ends the sentence in the middle of a dictation. "period" also
         // needs the model's comma before it, since "the end of the period. Next" is prose.
-        private val enders = edgeMarks.filter { it.mark == "?" || it.mark == "!" }
-        private val stops = edgeMarks.filter { it.mark == "." }
+        private val enders = edgeMarks.filter { it.mark in setOf("?", "!", "？", "！") }
+        private val stops = edgeMarks.filter { it.mark == "." || it.mark == "。" }
         val midSentence = Regex(
-            """(?<=[\p{L}\p{N}])(?:[,;:]\s+(${alt(enders + stops)})|\s+(${alt(enders)}))(?![\p{L}\p{N}])[.,!?]+\s+(?=\S)""", IC
+            if (spaced) """(?<=[\p{L}\p{N}])(?:[,;:]\s+(${alt(enders + stops)})|\s+(${alt(enders)}))$notWord$closers+\s+(?=\S)"""
+            else """(?<=[\p{L}\p{N}])(?:$pauses?$gap(${alt(enders + stops)})|$gap(${alt(enders)}))$closers+\s*(?=\S)""", IC
         )
         // "first line new line second line" breaks the line in the middle
-        val lineBreak = Regex("""[\s,]*[.,]?\s+(?:${alt("\n")})[\s,.]+(?=\S)""", IC)
+        val lineBreak = Regex(
+            if (spaced) """[\s,]*[.,]?\s+(?:${alt("\n")})[\s,.]+(?=\S)"""
+            else """[\s、,]*[.,。、]?$gap(?:${alt("\n")})[\s、,.。]*(?=\S)""", IC
+        )
         val matchers = marks.map { Regex(loose(it.said), IC) to it.mark }
         fun mark(word: String) = matchers.first { it.first.matches(word) }.second
 
         private val emojiPhrases = emojis.joinToString("|") { "(?:${loose(it.said)})" }
         // the phrase as whole words, swallowing a period the model may put after it
-        val emoji = Regex("""(?<![\p{L}\p{N}])($emojiPhrases)(?![\p{L}\p{N}])\.?""", IC)
+        val emoji = Regex("""$notWordBefore($emojiPhrases)$notWord${if (spaced) "\\.?" else "[.。]?"}""", IC)
         val emojiMatchers = emojis.map { Regex(loose(it.said), IC) to it.emoji }
         private val emojiChars = emojis.joinToString("|") { Regex.escape(it.emoji) }
         // the pause before "laughing face" comes out as a comma: "a goof, 😂" reads wrong, so the comma goes
-        val commaBefore = Regex("""\s*[,;:]\s*(?=(?:$emojiChars))""")
-        val commaAfter = Regex("""(?<=(?:$emojiChars))\s*[,;:](?=\s|$)""")
+        val commaBefore = Regex("""\s*$pauses\s*(?=(?:$emojiChars))""")
+        val commaAfter = Regex("""(?<=(?:$emojiChars))\s*$pauses(?=\s|$)""")
     }
 
     private val cache = HashMap<String, Rules>()
@@ -237,14 +297,14 @@ object SpokenText {
         r.leading.find(out)?.let { m ->
             val p = r.mark(m.groupValues[1])
             var rest = out.substring(m.range.last + 1)
-            rest = if (p in ".!?") {
+            rest = if (p in SENTENCE_ENDS) {
                 if (capitalize) upperFirst(rest) else rest
             } else {
                 lowerFirst(rest)
             }
-            out = when (p) {
-                "-" -> "$p$rest"
-                "\n" -> "$p${if (capitalize) upperFirst(rest) else rest}"
+            out = when {
+                p == "-" || !r.spaced -> "$p$rest"
+                p == "\n" -> "$p${if (capitalize) upperFirst(rest) else rest}"
                 else -> "$p $rest"
             }
             attachLeft = p != "\n"
@@ -279,7 +339,7 @@ object SpokenText {
             r.emojiMatchers.first { it.first.matches(said) }.second
         }
         if (out == text) return text
-        return r.commaAfter.replace(r.commaBefore.replace(out, " "), "").trim()
+        return r.commaAfter.replace(r.commaBefore.replace(out, if (r.spaced) " " else ""), "").trim()
     }
 
     // chat shorthand reads as lowercase; the model writes it in capitals

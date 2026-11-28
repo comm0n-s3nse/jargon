@@ -1,5 +1,7 @@
 package kaizo.co.WhisperVoiceKeyboard
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import kaizo.co.WhisperVoiceKeyboard.models.languageFor
 import kaizo.co.WhisperVoiceKeyboard.models.ModelStore
@@ -44,10 +46,11 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.whispercpp.whisper.WhisperContext
 import kaizo.co.WhisperVoiceKeyboard.audio.trimSilence
-import kaizo.co.WhisperVoiceKeyboard.media.decodeWaveFile
 import kaizo.co.WhisperVoiceKeyboard.recorder.Recorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -67,6 +70,8 @@ private const val LOG_TAG = "VoiceKeyboardInputMethodService"
 // how much text either side of the cursor identifies an edit, and how many edits are kept
 private const val CONTEXT_CHARS = 12
 private const val MAX_EDITS = 8
+// a model call that takes longer than this has hung: the engine is dropped and loaded afresh
+private const val ENGINE_TIMEOUT_MS = 90_000L
 // Auto: how sure the detector must be, and how much speech it must have heard, to lock a recording
 private const val DETECT_SURE_P = 0.5f
 private const val DETECT_LOCK_SAMPLES = 16000 * 3 / 2 // 1.5 s
@@ -75,7 +80,7 @@ private const val DETECT_LOCK_SAMPLES = 16000 * 3 / 2 // 1.5 s
 private val COMING_SOON = mapOf(
     "en" to "Offline agent coming soon!", "pt" to "Agente offline em breve!", "es" to "¡Agente sin conexión, muy pronto!",
     "fr" to "Agent hors ligne, bientôt !", "de" to "Offline-Agent kommt bald!", "it" to "Agente offline in arrivo!",
-    "nl" to "Offline agent komt eraan!", "pl" to "Agent offline już wkrótce!", "sl" to "Agent brez povezave kmalu!",
+    "nl" to "Offline agent komt eraan!", "pl" to "Agent offline już wkrótce!", "sl" to "Agent brez povezave kmalu!", "ja" to "オフラインエージェント、近日公開！",
     "sv" to "Offline-agent kommer snart!", "ru" to "Офлайн-агент скоро!", "uk" to "Офлайн-агент незабаром!",
     "cs" to "Offline agent již brzy!", "da" to "Offline-agent kommer snart!", "fi" to "Offline-agentti tulossa pian!",
     "hu" to "Offline ügynök hamarosan!", "ro" to "Agent offline în curând!", "el" to "Σύντομα πράκτορας εκτός σύνδεσης!",
@@ -198,10 +203,13 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     private var recordedFile: File? = null
     // While a recording runs, finished pieces of it are transcribed in the background (see Chunker),
     // so stopping leaves only the last piece to do. One engine call at a time.
-    private val engineLock = Mutex()
+    private var engineLock = Mutex() // replaced when a call never returns, so the next one is not stuck behind it
     // the language detector, loaded on first need and kept; and what it heard in this recording
     private var langId: LangIdContext? = null
     private var detected: String? = null
+    // what this recording found: speech in at least one piece; the system muting us for another app
+    private var heardSpeech = false
+    private var silenced = false
     private var chunker: Chunker? = null
     private val chunkTexts: MutableList<Deferred<String?>> = Collections.synchronizedList(mutableListOf())
     private var recorder: Recorder = Recorder()
@@ -583,13 +591,22 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         return guess
     }
 
+    // A line over the strip for a moment. Every way a dictation can end with nothing typed says
+    // so here, so a silent failure has a name the person can report; the log gets it too.
+    var popup by mutableStateOf<String?>(null)
+    private var noticeJob: Job? = null
+    fun showNotice(text: String, ms: Long = 3200) {
+        Log.w(LOG_TAG, "notice: $text")
+        popup = text
+        noticeJob?.cancel()
+        noticeJob = scope.launch { delay(ms); if (popup == text) popup = null }
+    }
+
     // Double-tap on the mic: the offline agent is not here yet; the strip says so, in the language
     // the person speaks (the "I speak" setting, English when it is Auto).
-    var popup by mutableStateOf<String?>(null)
     fun showAgentPopup() {
         val code = language().takeIf { it != "auto" } ?: "en"
-        popup = COMING_SOON[code] ?: COMING_SOON["en"]!!
-        scope.launch { delay(2600); popup = null }
+        showNotice(COMING_SOON[code] ?: COMING_SOON["en"]!!, 2600)
     }
 
     // the names and terms taught in Settings, one per line
@@ -634,29 +651,6 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         printMessage("All data copied to working directory.\n")
     }
 
-    private suspend fun transcribeFile(file: File) {
-        if (!canTranscribe) {
-            return
-        }
-        canTranscribe = false
-        try {
-            printMessage("Reading wave samples... ")
-            val data = decodeWaveFile(file)
-            // whisper makes up text from silence, so it only sees the part with speech in it
-            val speech = trimSilence(data)
-            if (speech == null) {
-                printMessage("No speech heard\n")
-                canTranscribe = true
-                return
-            }
-            printMessage("Trimmed ${(data.size - speech.size) / (16000 / 1000)} ms of silence\n")
-            transcribeAudio(speech)
-        } catch (e: Exception) {
-            Log.w(LOG_TAG, e)
-            printMessage("${e.localizedMessage}\n")
-        }
-    }
-
     /** The engine's text for [data], with its special tokens removed; null without an engine. */
     private suspend fun recognize(data: FloatArray): String? {
         val digits = sharedPref?.getBoolean(getString(R.string.digits), true) != false
@@ -673,6 +667,7 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     private fun transcribePiece(samples: FloatArray) {
         chunkTexts += scope.async {
             val speech = trimSilence(samples) ?: return@async null
+            heardSpeech = true
             try {
                 recognize(speech)?.trim()?.takeIf { it.isNotEmpty() }.also { printMessage("piece ${samples.size / 16} ms [speak=${detected ?: language()} write=${translateTo() ?: "same"}]: $it\n") }
             } catch (e: Exception) { Log.w(LOG_TAG, e); null }
@@ -681,7 +676,12 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
 
     // When the recording stops: wait for the pieces already in flight, do the last one, join, commit.
     private suspend fun finishRecording() {
-        if (!canTranscribe) return
+        if (!canTranscribe) {
+            // the mic is disabled while this is false, so a stop here is a stop that raced a load
+            Log.w(LOG_TAG, "stopped while not ready (engine loaded: ${engine != null})")
+            showNotice(getString(R.string.notice_busy))
+            return
+        }
         canTranscribe = false
         try {
             val tail = chunker?.flush()
@@ -690,11 +690,42 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
             val start = System.currentTimeMillis()
             printMessage("${earlier.size} pieces done early, ${(tail?.size ?: 0) / 16} ms left\n")
             val parts = mutableListOf<String>()
-            for (d in earlier) d.await()?.let { parts += it }
-            val tailSpeech = tail?.let { trimSilence(it) }
-            if (tailSpeech != null) recognize(tailSpeech)?.trim()?.takeIf { it.isNotEmpty() }?.let { parts += it }
+            // Each piece runs on its own; waiting on it can give up. A model that never answers
+            // (a phone thrashing for memory, a native hang) would otherwise hold the key in
+            // "transcribing" for good, and every dictation after it would vanish.
+            var hung = false
+            for (d in earlier) {
+                val text = withTimeoutOrNull(ENGINE_TIMEOUT_MS) { d.await() }
+                if (text == null && d.isActive) { hung = true; break }
+                text?.let { parts += it }
+            }
+            val tailSpeech = if (hung) null else tail?.let { trimSilence(it) }
+            if (tailSpeech != null) {
+                heardSpeech = true
+                val last = scope.async { recognize(tailSpeech) }
+                val text = withTimeoutOrNull(ENGINE_TIMEOUT_MS) { last.await() }
+                if (text == null && last.isActive) hung = true
+                text?.trim()?.takeIf { it.isNotEmpty() }?.let { parts += it }
+            }
+            if (hung) {
+                Log.w(LOG_TAG, "the model gave no answer in $ENGINE_TIMEOUT_MS ms; dropping it and loading afresh")
+                showNotice(getString(R.string.notice_model_hung))
+                // the hung call keeps its engine and lock; the service moves on without them
+                engineLock = Mutex()
+                engine = null
+                loadedModel = null
+                prepare()
+                return
+            }
             if (parts.isEmpty()) {
+                val why = when {
+                    engine == null -> R.string.notice_no_model
+                    silenced -> R.string.notice_mic_in_use
+                    !heardSpeech -> R.string.notice_nothing_heard
+                    else -> R.string.notice_nothing_recognized
+                }
                 printMessage("No speech heard\n")
+                showNotice(getString(why))
                 canTranscribe = true
                 return
             }
@@ -702,8 +733,9 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         } catch (e: Exception) {
             Log.w(LOG_TAG, e)
             printMessage("${e.localizedMessage}\n")
+            showNotice(getString(R.string.notice_failed))
         }
-        canTranscribe = true
+        canTranscribe = engine != null
     }
 
     private fun discardPieces() {
@@ -786,7 +818,7 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
                 synchronized(editLock) {
                     val ic = currentInputConnection
                     var deleted = replaced.orEmpty()
-                    if (attachLeft) {
+                    if (attachLeft && ic != null) {
                         // punctuation goes on the word before the cursor: no space in front of it, and the
                         // space the last dictation left behind comes out
                         leading = ""
@@ -796,9 +828,15 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
                             deleted = " "
                         }
                     }
+                    // Japanese and Chinese are written without spaces between words
+                    if (isCjkText(text)) {
+                        leading = ""
+                        trailing = ""
+                    }
                     val out = leading + text + trailing
-                    ic.commitText(out, 1)
-                    pushEdit(out, deleted)
+                    // the connection to the field can be gone (the page re-rendered, the box closed)
+                    // while the keyboard is still up: commitText then goes nowhere, without an error
+                    if (ic == null || !ic.commitText(out, 1)) keepUndelivered(out) else pushEdit(out, deleted)
                 }
             }
             val elapsed = System.currentTimeMillis() - start
@@ -813,11 +851,31 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     private fun joinPieces(parts: List<String>): String {
         val out = StringBuilder()
         for (p in parts) {
-            val piece = if (out.isNotEmpty() && out.last() !in ".!?\n") matchFirstLetterCase(p, upper = false) else p
-            if (out.isNotEmpty()) out.append(' ')
+            if (p.isEmpty()) continue
+            if (out.isEmpty()) { out.append(p); continue }
+            val last = out.last()
+            val piece = if (last !in SENTENCE_ENDS && last != '\n') matchFirstLetterCase(p, upper = false) else p
+            // Japanese and Chinese pieces join with nothing between them
+            if (!isCjk(last) && !isCjk(p.first())) out.append(' ')
             out.append(piece)
         }
         return out.toString()
+    }
+
+    // The field would not take the text (its connection is gone, or it refused): the words are not
+    // thrown away, they go on the clipboard, and the strip says so. Clipboard needs the main thread.
+    private fun keepUndelivered(text: String) {
+        Log.w(LOG_TAG, "the field took no text (${text.length} chars); copied to the clipboard instead")
+        scope.launch(Dispatchers.Main) {
+            try {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Jargon", text.trim()))
+                showNotice(getString(R.string.notice_not_typed_copied))
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, e)
+                showNotice(getString(R.string.notice_not_typed))
+            }
+        }
     }
 
     // start, stop and cancel run one after another, so a cancel that lands while a start is still
@@ -843,11 +901,16 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         }
     }
 
+    // the microphone failed in the middle of a recording: say so, and type what was heard before it did
     private val onError = { e: Exception ->
         scope.launch {
-            withContext(Dispatchers.Main) {
-                printMessage("${e.localizedMessage}\n")
-                isRecording = false
+            Log.w(LOG_TAG, e)
+            recordLock.withLock {
+                if (isRecording) {
+                    isRecording = false
+                    showNotice(getString(R.string.notice_mic_lost))
+                    finishRecording()
+                }
             }
         }
     }
@@ -879,10 +942,22 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
                 val file = getTempFileForRecording()
                 micLevel = 0f
                 detected = null
+                heardSpeech = false
+                silenced = false
                 discardPieces()
                 val pieces = Chunker { transcribePiece(it) }
                 chunker = pieces
-                recorder.startRecording(file, onError, onLevel = { micLevel = it }, onAudio = { buf, n -> pieces.add(buf, n) })
+                try {
+                    recorder.startRecording(
+                        file, onError, onLevel = { micLevel = it }, onAudio = { buf, n -> pieces.add(buf, n) },
+                        onSilenced = { silenced = true; showNotice(getString(R.string.notice_mic_in_use)) },
+                    )
+                } catch (e: Exception) {
+                    // busy, refused, or slow to come up: the key stays idle and the strip says why
+                    Log.w(LOG_TAG, e)
+                    showNotice(getString(R.string.notice_mic_unavailable))
+                    return@launch
+                }
                 isRecording = true
                 recordedFile = file
                 // spacing and capitalization are decided here, before any preview is composing
@@ -1034,7 +1109,7 @@ private fun skipsCapitalization(inputType: Int): Boolean =
 // sentence start: empty field, after a newline, or after . ! ? (ignoring spaces and tabs)
 private fun startsSentence(before: String): Boolean {
     val t = before.trimEnd { it != '\n' && it.isWhitespace() }
-    return t.isEmpty() || t.last() == '\n' || t.last() in ".!?"
+    return t.isEmpty() || t.last() == '\n' || t.last() in SENTENCE_ENDS
 }
 
 // only the first letter changes; "I", "I'm" and acronyms like "NASA" keep their capital

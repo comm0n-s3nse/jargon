@@ -16,6 +16,11 @@ class FieldTextTest {
     @Test
     fun aLoneWordLosesItsPeriod() {
         assertEquals("Canary", withoutLoneWordPeriod("Canary."))
+        assertEquals("今日は晴れです。", withoutLoneWordPeriod("今日は晴れです。")) // no spaces, not one word
+        assertEquals("東京", withoutClosingPunctuation("東京。"))
+        assertTrue(isCjkText("今日は晴れです。"))
+        assertTrue(isCjkText("RTXの話です"))
+        assertFalse(isCjkText("Tokyo station"))
         assertEquals("Single", withoutLoneWordPeriod("Single."))
         assertEquals("Really?", withoutLoneWordPeriod("Really?"))
         assertEquals("Two words.", withoutLoneWordPeriod("Two words."))

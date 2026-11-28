@@ -156,4 +156,15 @@
     <string name="digits_option">Numbers as digits</string>
     <string name="digits_description">"forty ninety" becomes 4090, "twenty one" 21. A number word on its own below ten stays a word.</string>
     <string name="spoken_local_note">Your language\'s phrases first, then the English ones, which work in any language.</string>
+    <string name="notice_nothing_heard">Nothing heard</string>
+    <string name="notice_nothing_recognized">Nothing recognized, try again</string>
+    <string name="notice_mic_in_use">Another app has the microphone</string>
+    <string name="notice_mic_unavailable">Couldn\'t open the microphone</string>
+    <string name="notice_mic_lost">The microphone cut out</string>
+    <string name="notice_no_model">No model loaded</string>
+    <string name="notice_busy">Still finishing the last one</string>
+    <string name="notice_model_hung">Model stopped answering, reloading</string>
+    <string name="notice_failed">Something went wrong, try again</string>
+    <string name="notice_not_typed_copied">Couldn\'t type here, text copied</string>
+    <string name="notice_not_typed">Couldn\'t type here</string>
 </resources>

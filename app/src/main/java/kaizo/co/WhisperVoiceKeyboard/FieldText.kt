@@ -2,6 +2,19 @@ package kaizo.co.WhisperVoiceKeyboard
 
 import android.text.InputType
 
+/** The characters that end a sentence, in the Latin scripts and in Japanese and Chinese. */
+const val SENTENCE_ENDS = ".!?。！？"
+
+/** A character of Japanese or Chinese writing (kana, ideographs, their punctuation and fullwidth forms). */
+fun isCjk(c: Char): Boolean = c.code in 0x3000..0x30FF || c.code in 0x3400..0x4DBF ||
+    c.code in 0x4E00..0x9FFF || c.code in 0xF900..0xFAFF || c.code in 0xFF00..0xFFEF
+
+/** Mostly Japanese or Chinese: written without spaces between words, so a dictation in it gets none around it. */
+fun isCjkText(text: String): Boolean {
+    val letters = text.count { it.isLetterOrDigit() || isCjk(it) }
+    return letters > 0 && text.count { isCjk(it) } * 2 >= letters
+}
+
 /** A one-line text box: a search bar, an address or menu entry. Not a message or a note. */
 fun isSingleLineField(inputType: Int): Boolean =
     inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
@@ -14,7 +27,9 @@ fun isSingleLineField(inputType: Int): Boolean =
 fun withoutLoneWordPeriod(text: String): String {
     val t = text.trim()
     val word = t.dropLast(1)
-    val lone = t.endsWith('.') && !t.endsWith("..") && word.isNotEmpty() && word.none { it.isWhitespace() } && word.any { it.isLetterOrDigit() }
+    // a Japanese sentence has no spaces in it, so it is not one word
+    val lone = t.endsWith('.') && !t.endsWith("..") && word.isNotEmpty() && word.none { it.isWhitespace() } &&
+        word.any { it.isLetterOrDigit() } && word.none { isCjk(it) }
     return if (lone) word else text
 }
 
@@ -25,8 +40,8 @@ fun withoutLoneWordPeriod(text: String): String {
  */
 fun withoutClosingPunctuation(text: String): String {
     val t = text.trimEnd()
-    val body = t.trimEnd('.', ',', ';', ':')
+    val body = t.trimEnd('.', ',', ';', ':', '。', '、')
     if (body.length == t.length || body.isEmpty()) return t
-    if (body.any { it in ".!?" }) return t
+    if (body.any { it in SENTENCE_ENDS }) return t
     return body
 }
