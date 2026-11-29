@@ -133,6 +133,18 @@ it can sit next to the Play or F-Droid app.
   wrote a 6.8 s sentence in 0.9 s more at 4 threads (8 threads were twice as slow). A model whose file or
   catalog entry lists one language is always asked for that language, whatever "I speak" says, so the
   Japanese phrases and text rules follow the model.
+- **A translator** (1.3): a fourth engine, llama.cpp, runs a text language model (Qwen3 4B Instruct,
+  2.5 GB) that translates what any speech model heard, so "Write in" works for every model and
+  every language, not only Canary's. A speech model's own translation was not good enough: Granite
+  Speech turned "crab" into turnip in an allergy question, and Whisper can only write English. Qwen3
+  4B got all seven test sentences right in both directions on a OnePlus 15, about 4 s each. Spoken
+  marks are applied in the language heard before translating; the translation is typed as written
+  and shown large on the strip until tapped. "English \u21c4 Japanese" writes whichever language is
+  heard as the other, decided by the detector or, failing that, by the script of the text; it is also
+  on the mic's left slide as EN\u21c4JA. The translator loads only while "Write in" wants it.
+- **Granite Speech 4.1 2B** (1.3) in the catalog: IBM's model hears English, Japanese and four European
+  languages and tells them apart itself, the ears for a two-language conversation. 3.3 GB of memory,
+  3 to 4 s a sentence on a OnePlus 15; FLEURS Japanese CER 6.30%.
 - **A dictation that types nothing says why** (1.2.1): nothing heard, nothing recognized, another app
   has the microphone (Android's own silencing report), the microphone would not open or cut out, the
   model stopped answering (dropped and reloaded after 90 s), or the field refused the text (then it is
@@ -165,5 +177,8 @@ Offered for download in Settings, not bundled:
 - **Fluid Speech Mini** by FluidVoice Labs, CC BY 4.0, built on NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0).
 - **Canary 180M Flash** and **Canary 1B v2** by NVIDIA, CC BY 4.0, converted by handy-computer.
 - **Parakeet TDT-CTC 0.6B Japanese** by NVIDIA, CC BY 4.0, converted for parakeet.cpp by kun432.
+- **llama.cpp** by Georgi Gerganov and contributors, MIT (the translator's engine).
+- **Qwen3-4B-Instruct-2507** by Alibaba Cloud, Apache 2.0, quantized by Unsloth.
+- **Granite Speech 4.1 2B** by IBM, Apache 2.0, converted for transcribe.cpp by handy-computer.
 - **GitHub and X marks** from Simple Icons, CC0.
   CC BY 4.0 requires crediting it as "Fluid Speech Mini by FluidVoice".

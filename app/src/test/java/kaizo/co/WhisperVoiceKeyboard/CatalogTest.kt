@@ -49,6 +49,11 @@ class CatalogTest {
         assertEquals(ModelEngine.WHISPER_CPP, CATALOG.first { it.id == "whisper-small" }.engine)
         assertEquals(ModelEngine.PARAKEET_CPP, CATALOG.first { it.id == "fluid-speech-mini" }.engine)
         assertEquals(ModelEngine.PARAKEET_CPP, CATALOG.first { it.id == "parakeet-ja" }.engine)
+        assertEquals(ModelEngine.TRANSCRIBE_CPP, CATALOG.first { it.id == "granite-speech-2b" }.engine)
+        assertEquals(ModelEngine.LLAMA_CPP, CATALOG.first { it.id == "qwen3-4b" }.engine)
+        // the translator is the only text model, and no text model poses as a speech model
+        assertEquals(listOf("qwen3-4b"), CATALOG.filter { it.translator }.map { it.id })
+        for (m in CATALOG) assertEquals(m.translator, m.engine == ModelEngine.LLAMA_CPP)
         assertEquals(listOf("ja"), CATALOG.first { it.id == "parakeet-ja" }.languages)
         assertEquals(ModelEngine.TRANSCRIBE_CPP, CATALOG.first { it.id == "canary-1b" }.engine)
         // a .bin is whisper.cpp's and a .gguf never is

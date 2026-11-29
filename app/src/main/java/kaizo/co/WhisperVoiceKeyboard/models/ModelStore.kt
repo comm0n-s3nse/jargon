@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.llamacpp.LlmContext
 import com.parakeetcpp.ParakeetContext
 import com.transcribecpp.TranscribeContext
 import kaizo.co.WhisperVoiceKeyboard.engine.TranscribeEngine
@@ -17,7 +18,8 @@ import java.io.File
 
 const val ACTIVE_MODEL_KEY = "active_model"
 const val LANGUAGE_KEY = "language"
-const val TRANSLATE_KEY = "translate_to" // empty: just transcribe
+const val TRANSLATE_KEY = "translate_to" // empty: just transcribe; a code: write in it; a pair: see TranslateSetting
+const val PAIR_EN_JA = "pair:en:ja" // "Write in" for two people talking: whichever is heard is written as the other
 const val RECENT_TRANSLATE_KEY = "recent_translate_to" // comma list, newest first
 val DEFAULT_RECENT_TRANSLATE = listOf("pt", "es", "fr", "de")
 const val RECENT_TRANSLATE_MAX = 4
@@ -130,8 +132,13 @@ class ModelStore(private val context: Context) {
 
     private val dir = File(context.filesDir, "models").apply { mkdirs() }
 
-    /** The speech models: everything installed except the helpers the catalog marks hidden. */
-    fun list(): List<ModelEntry> = listAll().filter { catalogFor(it.fileName)?.hidden != true }
+    /** The speech models: everything installed except the helpers the catalog marks hidden and the translator. */
+    fun list(): List<ModelEntry> =
+        listAll().filter { catalogFor(it.fileName)?.hidden != true && it.engine != ModelEngine.LLAMA_CPP }
+
+    /** The installed translator (a text language model), the catalog's one first; null when there is none. */
+    fun translator(): ModelEntry? = listAll().filter { it.engine == ModelEngine.LLAMA_CPP }
+        .sortedBy { if (catalogFor(it.fileName)?.translator == true) 0 else 1 }.firstOrNull()
 
     /** An installed file by name, hidden helpers included, or null. */
     fun installed(fileName: String): File? = File(dir, fileName).takeIf { it.isFile }
@@ -181,7 +188,12 @@ class ModelStore(private val context: Context) {
             ParakeetEngine(ParakeetContext.load(File(dir, entry.fileName).absolutePath))
         ModelEngine.TRANSCRIBE_CPP ->
             TranscribeEngine(TranscribeContext.load(File(dir, entry.fileName).absolutePath, threads))
+        ModelEngine.LLAMA_CPP -> throw IllegalArgumentException("${entry.fileName} is a translator, not a speech model")
     }
+
+    /** Loads the translator [entry] with [threads] for inference. */
+    fun openTranslator(entry: ModelEntry, threads: Int): LlmContext =
+        LlmContext.load(File(dir, entry.fileName).absolutePath, threads)
 
     fun openWhisper(entry: ModelEntry): WhisperContext =
         if (entry.builtIn) {

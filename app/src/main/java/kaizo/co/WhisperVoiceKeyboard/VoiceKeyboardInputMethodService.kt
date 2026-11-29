@@ -16,6 +16,10 @@ import kaizo.co.WhisperVoiceKeyboard.models.rememberTranslateTarget
 import kaizo.co.WhisperVoiceKeyboard.models.ACTIVE_MODEL_KEY
 import kaizo.co.WhisperVoiceKeyboard.engine.WhisperEngine
 import kaizo.co.WhisperVoiceKeyboard.engine.SpeechEngine
+import kaizo.co.WhisperVoiceKeyboard.models.PAIR_EN_JA
+import kaizo.co.WhisperVoiceKeyboard.translate.TranslateSetting
+import kaizo.co.WhisperVoiceKeyboard.translate.Translator
+import com.llamacpp.LlmContext
 import kotlin.math.sin
 import kotlin.math.PI
 import kotlinx.coroutines.delay
@@ -182,6 +186,10 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         val leaving = engine
         val leavingDetector = langId
         langId = null
+        val leavingTranslator = translator
+        translator = null
+        translatorModel = null
+        if (leavingTranslator != null) CoroutineScope(Dispatchers.IO).launch { try { leavingTranslator.release() } catch (e: Exception) { Log.w(LOG_TAG, e) } }
         if (leavingDetector != null) scope.launch { try { leavingDetector.release() } catch (e: Exception) { Log.w(LOG_TAG, e) } }
         val wasRecording = isRecording
         engine = null
@@ -210,6 +218,13 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     // what this recording found: speech in at least one piece; the system muting us for another app
     private var heardSpeech = false
     private var silenced = false
+    // The translator, a text language model: loaded while "Write in" asks for a language and one is
+    // installed, and let go when translation is off, so its memory is held only while it is wanted.
+    private var translator: LlmContext? = null
+    private var translatorModel: ModelEntry? = null
+    private var translatorAvailable = false // one is installed, loaded or not
+    // the last translation, large on the strip until tapped or the next dictation
+    var bigText by mutableStateOf<String?>(null)
     private var chunker: Chunker? = null
     private val chunkTexts: MutableList<Deferred<String?>> = Collections.synchronizedList(mutableListOf())
     private var recorder: Recorder = Recorder()
@@ -411,13 +426,18 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         if (statusText == getString(R.string.no_model_hint)) statusText = null
         val needsLoad = engine == null || loadedModel?.id != wanted.id
         val userKey = application.getString(R.string.num_threads)
-        if (!needsLoad && !Threads.needsTuning(prefs, userKey, wanted.id)) return
+        val installedTranslator = store.translator()
+        translatorAvailable = installedTranslator != null
+        val wantedTranslator = installedTranslator?.takeIf { translateSetting() !is TranslateSetting.Off }
+        val needsTranslator = wantedTranslator?.id != translatorModel?.id
+        if (!needsLoad && !Threads.needsTuning(prefs, userKey, wanted.id) && !needsTranslator) return
         busy = true
         canTranscribe = false
         try {
             if (needsLoad) loadModel(store, wanted)
             tuneIfNeeded()
             preloadDetector(store)
+            if (needsTranslator) syncTranslator(wantedTranslator, store)
         } catch (e: Exception) {
             Log.w(LOG_TAG, e)
             printMessage("${e.localizedMessage}\n")
@@ -507,20 +527,85 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     }
 
     // the language to translate into, only when the loaded model can and the person chose one
+    private fun translateSetting(): TranslateSetting = TranslateSetting.parse(sharedPref?.getString(TRANSLATE_KEY, ""))
+
+    // What the speech model itself is asked to write in: only a model that can, and only when no
+    // translator is loaded to do it better. A pair is always the translator's job.
     private fun translateTo(): String? {
-        if (engine?.canTranslate != true) return null
-        return sharedPref?.getString(TRANSLATE_KEY, "")?.takeIf { it.isNotEmpty() }
+        if (translator != null || engine?.canTranslate != true) return null
+        return (translateSetting() as? TranslateSetting.Into)?.code
     }
 
-    // Quick language list for the mic's left slide: "same as spoken", then the recent targets.
-    // Empty when the model cannot translate, which turns the slide off.
+    // Loads the translator [wanted], or lets the loaded one go when nothing is wanted any more.
+    private suspend fun syncTranslator(wanted: ModelEntry?, store: ModelStore) = withContext(Dispatchers.IO) {
+        if (translatorModel?.id != wanted?.id) {
+            translator?.release()
+            translator = null
+            translatorModel = null
+        }
+        if (wanted == null || translator != null) return@withContext
+        val before = statusText
+        statusText = getString(R.string.translator_loading)
+        try {
+            translator = store.openTranslator(wanted, threads())
+            translatorModel = wanted
+            printMessage("Loaded translator ${wanted.fileName}.\n")
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, e)
+            showNotice(getString(R.string.notice_translator_failed_load))
+        }
+        statusText = before
+    }
+
+    // "Write in" with a translator: the speech model's text goes through the language model. The
+    // spoken marks ("question mark") are applied first, in the language spoken, so they are not
+    // translated as words. Null when there is nothing to translate, or the translator failed: then
+    // the text is typed as heard.
+    private suspend fun translateIfAsked(text: String): String? {
+        val llm = translator ?: return null
+        val spokenLang = (detected ?: language()).takeIf { it != "auto" }
+        val target = when (val setting = translateSetting()) {
+            is TranslateSetting.Off -> null
+            is TranslateSetting.Into -> setting.code.takeIf { it != spokenLang }
+            is TranslateSetting.Between -> setting.targetFor(spokenLang, text)
+        } ?: return null
+        val marksLang = spokenLang ?: "en"
+        val source = SpokenText.punctuation(SpokenText.emoji(text, marksLang), capitalize = true, lang = marksLang).text
+        val before = statusText
+        statusText = getString(R.string.translating)
+        return try {
+            val reply = withTimeoutOrNull(ENGINE_TIMEOUT_MS) { llm.complete(Translator.systemPrompt(target), source, Translator.MAX_TOKENS) }
+            if (reply == null) {
+                Log.w(LOG_TAG, "the translator gave no answer in $ENGINE_TIMEOUT_MS ms")
+                showNotice(getString(R.string.notice_translation_failed))
+                null
+            } else {
+                val out = Translator.clean(reply)
+                printMessage("translated [${spokenLang ?: "?"} -> $target]: $out\n")
+                out.takeIf { it.isNotEmpty() }
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, e)
+            showNotice(getString(R.string.notice_translation_failed))
+            null
+        } finally {
+            statusText = before
+        }
+    }
+
+    // Quick language list for the mic's left slide: "same as spoken", the pair when a translator is
+    // installed, then the recent targets. Empty when nothing here can translate, which turns the slide off.
     fun quickLanguages(): List<Pair<String, String>> {
-        if (engine?.canTranslate != true) return emptyList()
+        if (engine?.canTranslate != true && !translatorAvailable) return emptyList()
         val prefs = sharedPref ?: return emptyList()
         // "Same" is the language being spoken, so that one is not offered again; English always is
         val spoken = language()
-        val targets = (recentTranslateTargets(prefs) + "en").distinct().filter { it != spoken }.take(RECENT_TRANSLATE_MAX)
-        return listOf("" to application.getString(R.string.quick_same)) + targets.map { it to it.uppercase() }
+        val room = if (translatorAvailable) RECENT_TRANSLATE_MAX - 1 else RECENT_TRANSLATE_MAX
+        val targets = (recentTranslateTargets(prefs) + "en").distinct().filter { it != spoken }.take(room)
+        val items = mutableListOf("" to application.getString(R.string.quick_same))
+        if (translatorAvailable) items += PAIR_EN_JA to "EN\u21C4JA"
+        items += targets.map { it to it.uppercase() }
+        return items
     }
 
     fun quickLanguageCurrent(): String = sharedPref?.getString(TRANSLATE_KEY, "").orEmpty()
@@ -530,8 +615,10 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         if (code.isEmpty()) prefs.edit().remove(TRANSLATE_KEY).apply()
         else {
             prefs.edit().putString(TRANSLATE_KEY, code).apply()
-            rememberTranslateTarget(prefs, code)
+            if (!code.startsWith("pair:")) rememberTranslateTarget(prefs, code)
         }
+        // the translator loads or goes with the choice, without waiting for the keyboard to reopen
+        scope.launch { prepare() }
     }
 
     // slid left on enter: back to the keyboard used before this one
@@ -729,7 +816,14 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
                 canTranscribe = true
                 return
             }
-            commitRecognized(joinPieces(parts), start)
+            val heard = joinPieces(parts)
+            val translated = translateIfAsked(heard)
+            if (translated != null) {
+                bigText = translated
+                commitRecognized(translated, start, verbatim = true)
+            } else {
+                commitRecognized(heard, start)
+            }
         } catch (e: Exception) {
             Log.w(LOG_TAG, e)
             printMessage("${e.localizedMessage}\n")
@@ -760,8 +854,9 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         canTranscribe = true
     }
 
-    // spacing, case, spoken marks, then the one commit into the field
-    private fun commitRecognized(recognized: String?, start: Long) {
+    // spacing, case, spoken marks, then the one commit into the field. [verbatim] text (a translation)
+    // skips the case and spoken-mark work, which belongs to the language that was spoken.
+    private fun commitRecognized(recognized: String?, start: Long, verbatim: Boolean = false) {
         try {
             var text = recognized
             printMessage(text.toString())
@@ -770,7 +865,9 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
             if (replacedText != null && replacedText.last() !in ".!?") {
                 text = text?.trimEnd('.', ',', ';', ':')
             }
-            if (checkBoolPref(R.string.casual_mode) == true) {
+            if (verbatim) {
+                // written as the translator wrote it
+            } else if (checkBoolPref(R.string.casual_mode) == true) {
                 printMessage("keeping it casual...\n")
                 text = text?.trim()?.lowercase()
                 // remove trailing punctuation but not e.g. ! or ?
@@ -783,14 +880,14 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
                 if (upper != null) text = text?.let { matchFirstLetterCase(it, upper) }
             }
             // one word is a name or an answer, not a sentence: "Canary", not "Canary."
-            text = text?.let { withoutLoneWordPeriod(it) }
+            if (!verbatim) text = text?.let { withoutLoneWordPeriod(it) }
             // a search bar or address box wants "Maple Street", not "Maple Street."
             if (replaced == null && isSingleLineField(currentInputEditorInfo?.inputType ?: 0)) {
                 text = text?.let { withoutClosingPunctuation(it) }
             }
             // "question mark", "smiley face": the words people say for what they cannot type
             var attachLeft = false
-            if (text != null && text.isNotEmpty()) {
+            if (!verbatim && text != null && text.isNotEmpty()) {
                 // the phrases of the language spoken (detected, or the setting) join the English ones
                 val spokenLang = (detected ?: language()).takeIf { it != "auto" } ?: "en"
                 if (sharedPref?.getBoolean(getString(R.string.spoken_emoji), true) != false) {
@@ -944,6 +1041,7 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
                 detected = null
                 heardSpeech = false
                 silenced = false
+                bigText = null
                 discardPieces()
                 val pieces = Chunker { transcribePiece(it) }
                 chunker = pieces

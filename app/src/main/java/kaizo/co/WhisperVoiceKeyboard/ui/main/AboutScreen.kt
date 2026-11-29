@@ -109,6 +109,21 @@ private val CREDITS = listOf(
         "Not included in the app. Credit: \"Parakeet-TDT_CTC-0.6B-ja by NVIDIA\", converted for parakeet.cpp.",
         "https://huggingface.co/kun432/parakeet-cpp-ja-gguf"
     ),
+    Credit(
+        "llama.cpp", "Georgi Gerganov and contributors", "MIT",
+        "The engine for the translator, a text language model.",
+        "https://github.com/ggml-org/llama.cpp", "llamacpp-mit.txt"
+    ),
+    Credit(
+        "Qwen3 4B Instruct (a model you can add)", "Alibaba Cloud, quantized by Unsloth", "Apache 2.0",
+        "Not included in the app. The translator: it turns what a speech model heard into another language.",
+        "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF"
+    ),
+    Credit(
+        "Granite Speech 4.1 2B (a model you can add)", "IBM, converted by handy-computer", "Apache 2.0",
+        "Not included in the app. Hears English, Japanese and four European languages, and tells them apart.",
+        "https://huggingface.co/handy-computer/granite-speech-4.1-2b-gguf"
+    ),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)

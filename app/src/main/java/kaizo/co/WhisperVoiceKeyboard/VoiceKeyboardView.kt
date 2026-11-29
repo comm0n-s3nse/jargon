@@ -33,7 +33,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -80,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import kaizo.co.WhisperVoiceKeyboard.ui.theme.KaiboardTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -151,84 +154,110 @@ class VoiceKeyboardView(private val service: VoiceKeyboardInputMethodService) :
             // the keyboard would grow to the screen and the field would lose focus)
             var stripSize by remember { mutableStateOf(IntSize.Zero) }
             val density = LocalDensity.current
-            Row(modifier = Modifier
-                .padding(bottom = mmToDp(DEAD_SPACE_MM))
-                .onSizeChanged { stripSize = it }) {
-                RecordButton(
-                    enabled = service.canTranscribe,
-                    isRecording = service.isRecording,
-                    status = service.statusText,
-                    onClick = service::toggleRecord,
-                    onCancel = {
-                        stopping = true
-                        service.cancelRecord()
-                    },
-                    onStopping = { stopping = true },
-                    onHoldChange = { micHeld = it },
-                    quickLanguages = service::quickLanguages,
-                    quickCurrent = service::quickLanguageCurrent,
-                    onQuickPick = service::pickQuickLanguage,
-                    level = { service.micLevel },
-                    onDoubleTap = service::showAgentPopup,
-                    modifier = Modifier
-                        .weight(1f, true)
-                        .padding(padding)
-                        .heightIn(min = buttonHeight),
-                    shape = shape,
-                )
-                if (service.isRecording && !micHeld && !stopping) {
-                    CancelButton(
-                        onClick = {
-                            Tutorial.saw(Tutorial.Event.CANCEL_BUTTON)
-                            service.cancelRecord()
-                        },
-                        modifier = Modifier
-                            .padding(padding)
-                            .width(keyWidth)
-                            .heightIn(min = buttonHeight),
-                        shape = shape,
-                        contentPadding = PaddingValues(horizontal = contentPad),
-                    )
-                }
-                DeleteButton(
-                    onPress = service::beginDeleteRun,
-                    onDelete = service::backspace,
-                    onDeleteWord = service::deleteWord,
-                    onUndo = service::undoAfterBackspaceGesture,
-                    onRedo = service::redoAfterBackspaceGesture,
-                    buttonHeight = buttonHeight,
-                    keyWidth = keyWidth,
-                    modifier = Modifier.padding(padding),
-                    shape = shape,
-                    contentPadding = PaddingValues(horizontal = contentPad),
-                )
-                EnterButton(
-                    onEnter = service::enter,
-                    onSettings = service::openSettings,
-                    onPreviousKeyboard = service::switchToPreviousKeyboard,
-                    showHint = service.enterHint,
-                    buttonHeight = buttonHeight,
-                    keyWidth = keyWidth,
-                    modifier = Modifier.padding(padding),
-                    shape = shape,
-                    contentPadding = PaddingValues(horizontal = contentPad),
-                )
-            }
-            // a line over the strip for a moment: the offline agent is not here yet
-            service.popup?.let { text ->
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(with(density) { stripSize.width.toDp() }, with(density) { stripSize.height.toDp() })
-                        .padding(padding)
-                        .clip(shape)
-                        .background(MaterialTheme.colorScheme.tertiaryContainer)
-                        .padding(horizontal = 16.dp)
-                ) {
-                    Text(text, fontSize = 16.sp, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            Column {
+                // the last translation, large: a tap puts it away, the next dictation replaces it
+                service.bigText?.let { text -> BigText(text, shape, padding) { service.bigText = null } }
+                Box {
+                    Row(modifier = Modifier
+                        .padding(bottom = mmToDp(DEAD_SPACE_MM))
+                        .onSizeChanged { stripSize = it }) {
+                        RecordButton(
+                            enabled = service.canTranscribe,
+                            isRecording = service.isRecording,
+                            status = service.statusText,
+                            onClick = service::toggleRecord,
+                            onCancel = {
+                                stopping = true
+                                service.cancelRecord()
+                            },
+                            onStopping = { stopping = true },
+                            onHoldChange = { micHeld = it },
+                            quickLanguages = service::quickLanguages,
+                            quickCurrent = service::quickLanguageCurrent,
+                            onQuickPick = service::pickQuickLanguage,
+                            level = { service.micLevel },
+                            onDoubleTap = service::showAgentPopup,
+                            modifier = Modifier
+                                .weight(1f, true)
+                                .padding(padding)
+                                .heightIn(min = buttonHeight),
+                            shape = shape,
+                        )
+                        if (service.isRecording && !micHeld && !stopping) {
+                            CancelButton(
+                                onClick = {
+                                    Tutorial.saw(Tutorial.Event.CANCEL_BUTTON)
+                                    service.cancelRecord()
+                                },
+                                modifier = Modifier
+                                    .padding(padding)
+                                    .width(keyWidth)
+                                    .heightIn(min = buttonHeight),
+                                shape = shape,
+                                contentPadding = PaddingValues(horizontal = contentPad),
+                            )
+                        }
+                        DeleteButton(
+                            onPress = service::beginDeleteRun,
+                            onDelete = service::backspace,
+                            onDeleteWord = service::deleteWord,
+                            onUndo = service::undoAfterBackspaceGesture,
+                            onRedo = service::redoAfterBackspaceGesture,
+                            buttonHeight = buttonHeight,
+                            keyWidth = keyWidth,
+                            modifier = Modifier.padding(padding),
+                            shape = shape,
+                            contentPadding = PaddingValues(horizontal = contentPad),
+                        )
+                        EnterButton(
+                            onEnter = service::enter,
+                            onSettings = service::openSettings,
+                            onPreviousKeyboard = service::switchToPreviousKeyboard,
+                            showHint = service.enterHint,
+                            buttonHeight = buttonHeight,
+                            keyWidth = keyWidth,
+                            modifier = Modifier.padding(padding),
+                            shape = shape,
+                            contentPadding = PaddingValues(horizontal = contentPad),
+                        )
+                    }
+                    // a line over the strip for a moment: the offline agent is not here yet
+                    service.popup?.let { text ->
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(with(density) { stripSize.width.toDp() }, with(density) { stripSize.height.toDp() })
+                                .padding(padding)
+                                .clip(shape)
+                                .background(MaterialTheme.colorScheme.tertiaryContainer)
+                                .padding(horizontal = 16.dp)
+                        ) {
+                            Text(text, fontSize = 16.sp, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+// The last translation, in type large enough to read across a counter. A tap puts it away; the
+// next dictation replaces it.
+@Composable
+private fun BigText(text: String, shape: Shape, padding: Dp, onDismiss: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(padding)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .clickable(onClick = onDismiss)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Text(
+            text, fontSize = 30.sp, lineHeight = 38.sp, maxLines = 5, overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
     }
 }
 

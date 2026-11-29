@@ -24,6 +24,7 @@ data class CatalogModel(
     val recommended: Boolean = false, // the one to get, for a phone with the room: said so in its row
     val hidden: Boolean = false, // not a speech model: never listed or selectable, fetched when a setting needs it
     val languages: List<String> = emptyList(), // what it listens to, for a file whose header does not say
+    val translator: Boolean = false, // not a speech model: the text model that translates what one heard
 ) {
     val downloadable get() = url != null
     val needsGguf get() = engine != ModelEngine.WHISPER_CPP
@@ -37,6 +38,11 @@ private const val CANARY_RAM_MB = 1250
 private const val CANARY_180M_RAM_MB = 390
 // peak resident memory of parakeet.cpp's CLI on a OnePlus 15, 6.8 s clip, Q8_0, 4 threads: 953 MB
 private const val PARAKEET_JA_RAM_MB = 950
+// peak resident memory of transcribe.cpp's CLI on a OnePlus 15, 6.8 s clip, Q8_0, 4 threads: 3311 MB
+private const val GRANITE_RAM_MB = 3300
+// peak resident memory of the app process on a OnePlus 15 with only the translator loaded, after two
+// translations: 3.2 GB, less the app's own 0.3 GB (Q4_K_M, 1024-token context, 512 batch, 4 threads)
+private const val QWEN3_4B_RAM_MB = 2900
 
 // RAM figures are peak resident memory measured on phones for a 7.5 s clip, rounded (see each model's
 // note in KAIBOARD.md); the
@@ -126,6 +132,38 @@ val CATALOG = listOf(
         note = "Needs a phone from about 2019 or newer.",
         engine = ModelEngine.PARAKEET_CPP,
         languages = listOf("ja"),
+    ),
+    CatalogModel(
+        id = "granite-speech-2b", name = "Granite Speech 4.1 2B", by = "IBM",
+        file = "granite-speech-4.1-2b-Q8_0.gguf", ramMb = GRANITE_RAM_MB,
+        summary = "English, Japanese and 4 European languages; tells them apart itself",
+        about = "IBM's speech model hears English, French, German, Spanish, Portuguese and Japanese and " +
+            "works out which is being spoken, so two people can talk through it. Japanese comes out in " +
+            "kanji where Parakeet writes kana. Heavy: about 3.3 GB of memory and 3 to 4 seconds for a " +
+            "sentence on a 2025 phone. It can translate on its own, but poorly; the translator below does " +
+            "that properly.",
+        credit = "Granite Speech 4.1 2B by IBM, Apache 2.0, converted for transcribe.cpp by handy-computer.",
+        url = "$HF/handy-computer/granite-speech-4.1-2b-gguf/resolve/main/granite-speech-4.1-2b-Q8_0.gguf",
+        sha256 = "f6054d4ceb6c4e1984a8d72de8f947d360731a4672311f6ce7b9110cce691369",
+        sizeBytes = 2_559_878_944,
+        note = "Needs a phone from about 2019 or newer, with 8 GB of memory or more.",
+        engine = ModelEngine.TRANSCRIBE_CPP,
+    ),
+    CatalogModel(
+        id = "qwen3-4b", name = "Qwen3 4B Instruct", by = "Alibaba Qwen",
+        file = "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", ramMb = QWEN3_4B_RAM_MB,
+        summary = "Translates what the speech model heard",
+        about = "A small language model that translates text between languages, so any speech model " +
+            "here can write in another language: speak English, and Japanese is typed. On a 2025 phone " +
+            "a sentence took about four seconds. Tested between English and Japanese, where it kept place " +
+            "names, numbers and food words right. Needs a roomy phone.",
+        credit = "Qwen3-4B-Instruct-2507 by Alibaba Cloud, Apache 2.0, quantized by Unsloth.",
+        url = "$HF/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+        sha256 = "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+        sizeBytes = 2_497_281_120,
+        note = "Needs a phone from about 2019 or newer, with 8 GB of memory or more.",
+        engine = ModelEngine.LLAMA_CPP,
+        translator = true,
     ),
     CatalogModel(
         id = "canary-1b", name = "Canary 1B", by = "NVIDIA",

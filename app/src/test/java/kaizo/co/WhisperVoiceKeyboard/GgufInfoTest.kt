@@ -85,6 +85,12 @@ class GgufInfoTest {
         assertEquals(ModelEngine.TRANSCRIBE_CPP, engineFor("canary-1b-v2-Q4_K_M.gguf", read(canary)))
         assertEquals(ModelEngine.PARAKEET_CPP, engineFor("fluid-speech-mini-q2k-q4k.gguf", read(fluid)))
         assertEquals(ModelEngine.TRANSCRIBE_CPP, engineFor("parakeet-tdt-0.6b-v3-Q4_K_M.gguf", read(transcribeParakeet)))
+        // a text language model goes to llama.cpp, whether the catalog knows the file or not
+        val qwen = kaizo.co.WhisperVoiceKeyboard.models.GgufInfo("qwen3", isParakeetCpp = false, license = null)
+        assertEquals(ModelEngine.LLAMA_CPP, engineFor("Qwen3-4B-Instruct-2507-Q4_K_M.gguf", qwen))
+        assertEquals(ModelEngine.LLAMA_CPP, engineFor("my-own-llama.gguf", qwen.copy(architecture = "llama")))
+        // a speech model with an unknown architecture still goes to transcribe.cpp
+        assertEquals(ModelEngine.TRANSCRIBE_CPP, engineFor("granite-speech-4.1-2b-Q8_0.gguf", qwen.copy(architecture = "granite_speech")))
         // whisper.cpp's files are .bin, and never looked inside
         assertEquals(ModelEngine.WHISPER_CPP, engineFor("ggml-small-q5_1.bin", null))
     }

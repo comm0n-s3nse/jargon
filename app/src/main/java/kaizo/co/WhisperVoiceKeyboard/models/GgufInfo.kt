@@ -7,12 +7,18 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Which of the app's three speech engines runs a model file.
+ * Which engine runs a model file: three for speech, and llama.cpp for the text model that translates.
  *
  * - whisper.cpp reads its own `.bin` files.
- * - parakeet.cpp and transcribe.cpp both read GGUF files, so the extension cannot tell them apart.
+ * - parakeet.cpp, transcribe.cpp and llama.cpp all read GGUF files, so the extension cannot tell them apart.
  */
-enum class ModelEngine { WHISPER_CPP, PARAKEET_CPP, TRANSCRIBE_CPP }
+enum class ModelEngine { WHISPER_CPP, PARAKEET_CPP, TRANSCRIBE_CPP, LLAMA_CPP }
+
+/** general.architecture values of text language models (llama.cpp's); any other GGUF is a speech model. */
+val LLM_ARCHITECTURES = setOf(
+    "llama", "qwen2", "qwen3", "qwen3moe", "gemma", "gemma2", "gemma3", "gemma3n", "phi3",
+    "mistral", "granite", "granitemoe", "smollm3", "glm4", "deepseek2", "olmo2", "internlm2",
+)
 
 /** The few things in a GGUF file's header that the app uses. */
 data class GgufInfo(
@@ -25,13 +31,16 @@ data class GgufInfo(
 /**
  * The rule, from comparing real files from both projects: parakeet.cpp's files carry extra keys
  * named `parakeet.*` (such as `parakeet.arch`). transcribe.cpp's files, even its own Parakeet ones,
- * do not, and name what they are in `general.architecture`. Anything else that is a GGUF goes to
- * transcribe.cpp, which says clearly if it does not know the architecture.
+ * do not, and name what they are in `general.architecture`. A text model's architecture is one of
+ * [LLM_ARCHITECTURES]. Anything else that is a GGUF goes to transcribe.cpp, which says clearly if it
+ * does not know the architecture. A file the catalog knows is run by the engine the catalog names.
  */
 fun engineFor(fileName: String, gguf: GgufInfo?): ModelEngine? = when {
     !fileName.endsWith(".gguf", ignoreCase = true) -> ModelEngine.WHISPER_CPP
     gguf == null -> null // unreadable or damaged header
+    catalogFor(fileName) != null -> catalogFor(fileName)!!.engine
     gguf.isParakeetCpp -> ModelEngine.PARAKEET_CPP
+    gguf.architecture in LLM_ARCHITECTURES -> ModelEngine.LLAMA_CPP
     gguf.architecture != null -> ModelEngine.TRANSCRIBE_CPP
     else -> null
 }

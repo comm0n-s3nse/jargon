@@ -86,6 +86,12 @@
     <string name="haptics_description">The keyboard buzzes when recording starts or is cancelled. Turn on touch feedback in system settings.</string>
     <string name="keyboards_button">Enabled keyboards</string>
     <string name="quick_same">Same</string>
+    <string name="translator_header">Translator</string>
+    <string name="translate_pair_en_ja">English \u21c4 Japanese</string>
+    <string name="translator_loading">Loading translator…</string>
+    <string name="translating">Translating…</string>
+    <string name="notice_translation_failed">Couldn\'t translate, typed as heard</string>
+    <string name="notice_translator_failed_load">Couldn\'t load the translator</string>
     <string name="undo_button">Undo</string>
     <string name="spoken_punctuation">spoken_punctuation</string>
     <string name="spoken_punctuation_option">Spoken punctuation</string>
