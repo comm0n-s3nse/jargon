@@ -387,6 +387,8 @@ fun ModelSettings() {
                                 if (translatorInstalled) {
                                     // two people talking: whichever language is heard is written as the other
                                     DropdownMenuItem(text = { Text(stringResource(R.string.translate_pair_en_ja)) }, onClick = {
+                                        // with one-language ears, the detector decides which side each piece is
+                                        if (!detectorInstalled) confirm = detector
                                         translateTo = PAIR_EN_JA
                                         prefs.edit().putString(TRANSLATE_KEY, PAIR_EN_JA).apply()
                                         translateMenuOpen = false

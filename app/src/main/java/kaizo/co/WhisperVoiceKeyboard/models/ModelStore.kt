@@ -105,6 +105,32 @@ fun languageFor(model: ModelEntry, setting: String): String =
 fun languagesOf(fileName: String, info: GgufInfo?): List<String> =
     info?.languages.orEmpty().ifEmpty { catalogFor(fileName)?.languages.orEmpty() }
 
+/** Whether the model hears [lang]: its list says so; no list means any language, or only English for an English-only file. */
+fun ModelEntry.hears(lang: String): Boolean = when {
+    languages.isNotEmpty() -> lang in languages
+    englishOnly -> lang == "en"
+    else -> true
+}
+
+// how narrowly a model listens: a one-language file first, a 99-language one last
+private val ModelEntry.specificity: Int
+    get() = when {
+        englishOnly -> 1
+        languages.isNotEmpty() -> languages.size
+        else -> 99
+    }
+
+/**
+ * For "English \u21c4 Japanese" and the like: the installed model to hear the one side of [sides] that
+ * [active] does not, the most specialised and smallest of those that do. Null when [active] hears
+ * both sides, or neither, or nothing installed hears the missing one.
+ */
+fun secondEarsFor(active: ModelEntry, sides: List<String>, installed: List<ModelEntry>): ModelEntry? {
+    val side = sides.filterNot { active.hears(it) }.singleOrNull() ?: return null
+    return installed.filter { it.id != active.id && it.engine != ModelEngine.LLAMA_CPP && it.hears(side) }
+        .sortedWith(compareBy({ it.specificity }, { it.sizeBytes })).firstOrNull()
+}
+
 data class ModelEntry(
     val id: String, // "asset:<file>" for the bundled model, "file:<name>" for an imported one
     val fileName: String,

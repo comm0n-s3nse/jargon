@@ -142,6 +142,11 @@ it can sit next to the Play or F-Droid app.
   and shown large on the strip until tapped. "English \u21c4 Japanese" writes whichever language is
   heard as the other, decided by the detector or, failing that, by the script of the text; it is also
   on the mic's left slide as EN\u21c4JA. The translator loads only while "Write in" wants it.
+- **Two sets of ears for a pair** (1.3): when the speech model hears only one side of "English \u21c4
+  Japanese" (Parakeet Japanese, or Whisper Tiny), the most specialised installed model that hears the
+  other side is loaded beside it, and the language detector sends each piece to the right one, sure
+  after a second of speech. Parakeet Japanese plus Whisper Tiny hear a sentence in under a second
+  with 1.2 GB between them, against Granite's 3 s and 3.3 GB; the translation still takes about 4 s.
 - **Granite Speech 4.1 2B** (1.3) in the catalog: IBM's model hears English, Japanese and four European
   languages and tells them apart itself, the ears for a two-language conversation. 3.3 GB of memory,
   3 to 4 s a sentence on a OnePlus 15; FLEURS Japanese CER 6.30%.

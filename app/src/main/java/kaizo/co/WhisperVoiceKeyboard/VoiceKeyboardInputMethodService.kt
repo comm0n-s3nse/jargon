@@ -59,7 +59,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kaizo.co.WhisperVoiceKeyboard.audio.Chunker
+import com.transcribecpp.Detection
 import com.transcribecpp.LangIdContext
+import kaizo.co.WhisperVoiceKeyboard.models.hears
+import kaizo.co.WhisperVoiceKeyboard.models.secondEarsFor
 import kaizo.co.WhisperVoiceKeyboard.models.LANG_ID_FILE
 import java.util.Collections
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +82,10 @@ private const val ENGINE_TIMEOUT_MS = 90_000L
 // Auto: how sure the detector must be, and how much speech it must have heard, to lock a recording
 private const val DETECT_SURE_P = 0.5f
 private const val DETECT_LOCK_SAMPLES = 16000 * 3 / 2 // 1.5 s
+// between the two sides of a pair, the detector's pick must have this share of the two; two choices
+// are decided sooner than Canary's 25, so a second of speech locks the recording
+private const val PAIR_SURE_SHARE = 0.8f
+private const val PAIR_LOCK_SAMPLES = 16000 // 1 s
 
 // "Offline agent coming soon!" in the languages the models speak; the fallback is English
 private val COMING_SOON = mapOf(
@@ -190,6 +197,10 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         translator = null
         translatorModel = null
         if (leavingTranslator != null) CoroutineScope(Dispatchers.IO).launch { try { leavingTranslator.release() } catch (e: Exception) { Log.w(LOG_TAG, e) } }
+        val leavingSecond = secondEngine
+        secondEngine = null
+        secondModel = null
+        if (leavingSecond != null) CoroutineScope(Dispatchers.IO).launch { try { leavingSecond.release() } catch (e: Exception) { Log.w(LOG_TAG, e) } }
         if (leavingDetector != null) scope.launch { try { leavingDetector.release() } catch (e: Exception) { Log.w(LOG_TAG, e) } }
         val wasRecording = isRecording
         engine = null
@@ -225,6 +236,11 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     private var translatorAvailable = false // one is installed, loaded or not
     // the last translation, large on the strip until tapped or the next dictation
     var bigText by mutableStateOf<String?>(null)
+    // For a pair ("English \u21c4 Japanese") with a speech model that hears only one side: a second
+    // model for the other side, from what is installed. The detector says which one each piece is for.
+    private var secondEngine: SpeechEngine? = null
+    private var secondModel: ModelEntry? = null
+    private var secondLock = Mutex()
     private var chunker: Chunker? = null
     private val chunkTexts: MutableList<Deferred<String?>> = Collections.synchronizedList(mutableListOf())
     private var recorder: Recorder = Recorder()
@@ -391,8 +407,11 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         }
     }
 
-    private fun threads(): Int = sharedPref?.let {
-        Threads.effective(it, application.getString(R.string.num_threads), maxThreads, loadedModel?.id)
+    private fun threads(): Int = threadsFor(loadedModel)
+
+    // the tuned count for [model], or the default before it is tuned
+    private fun threadsFor(model: ModelEntry?): Int = sharedPref?.let {
+        Threads.effective(it, application.getString(R.string.num_threads), maxThreads, model?.id)
     } ?: maxThreads
 
     // 3 s of speech-like sound; whisper's cost barely depends on the content
@@ -430,12 +449,16 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         translatorAvailable = installedTranslator != null
         val wantedTranslator = installedTranslator?.takeIf { translateSetting() !is TranslateSetting.Off }
         val needsTranslator = wantedTranslator?.id != translatorModel?.id
-        if (!needsLoad && !Threads.needsTuning(prefs, userKey, wanted.id) && !needsTranslator) return
+        val pairSides = (translateSetting() as? TranslateSetting.Between)?.let { listOf(it.a, it.b) }
+        val wantedSecond = pairSides?.let { secondEarsFor(wanted, it, store.list()) }
+        val needsSecond = wantedSecond?.id != secondModel?.id
+        if (!needsLoad && !Threads.needsTuning(prefs, userKey, wanted.id) && !needsTranslator && !needsSecond) return
         busy = true
         canTranscribe = false
         try {
             if (needsLoad) loadModel(store, wanted)
             tuneIfNeeded()
+            if (needsSecond) syncSecondEars(wantedSecond, store)
             preloadDetector(store)
             if (needsTranslator) syncTranslator(wantedTranslator, store)
         } catch (e: Exception) {
@@ -534,6 +557,23 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     private fun translateTo(): String? {
         if (translator != null || engine?.canTranslate != true) return null
         return (translateSetting() as? TranslateSetting.Into)?.code
+    }
+
+    // Loads the second set of ears [wanted] for the pair, or lets the loaded one go when none is wanted.
+    private suspend fun syncSecondEars(wanted: ModelEntry?, store: ModelStore) = withContext(Dispatchers.IO) {
+        if (secondModel?.id != wanted?.id) {
+            secondEngine?.release()
+            secondEngine = null
+            secondModel = null
+        }
+        if (wanted == null || secondEngine != null) return@withContext
+        try {
+            secondEngine = store.open(wanted, threadsFor(wanted))
+            secondModel = wanted
+            printMessage("Loaded ${wanted.fileName} for the other side of the pair.\n")
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, e)
+        }
     }
 
     // Loads the translator [wanted], or lets the loaded one go when nothing is wanted any more.
@@ -638,7 +678,9 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     // dictation, so that one does not pay for it (about a second on a mid-range phone).
     private suspend fun preloadDetector(store: ModelStore) = withContext(Dispatchers.IO) {
         val speech = engine ?: return@withContext
-        if (langId != null || language() != "auto" || speech.canDetectLanguage) return@withContext
+        // a pair with two sets of ears needs the detector whatever the setting says
+        val pairNeedsIt = secondEngine != null
+        if (langId != null || (!pairNeedsIt && (language() != "auto" || speech.canDetectLanguage))) return@withContext
         val file = store.installed(LANG_ID_FILE) ?: return@withContext
         try {
             langId = LangIdContext.load(file.absolutePath)
@@ -654,20 +696,22 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     private suspend fun spokenLanguage(data: FloatArray): String {
         val setting = language()
         val speech = engine ?: return setting
+        // A pair with two sets of ears: the detector picks the side, whatever the setting says. With
+        // two choices a sure read comes quickly; an unsure piece goes to the main model's side.
+        val pair = (translateSetting() as? TranslateSetting.Between)?.takeIf { secondEngine != null }
+        if (pair != null) {
+            detected?.let { return it }
+            val sides = listOf(pair.a, pair.b)
+            val heard = detectAmong(data, sides)
+            val share = heard?.let { if (it.allowedMass > 0f) it.p / it.allowedMass else 0f } ?: 0f
+            val sure = heard != null && share >= PAIR_SURE_SHARE
+            val guess = if (sure) heard!!.code else sides.firstOrNull { loadedModel?.hears(it) == true } ?: setting
+            if (sure && data.size >= PAIR_LOCK_SAMPLES) detected = guess
+            return guess
+        }
         if (setting != "auto" || speech.canDetectLanguage) return setting
         detected?.let { return it }
-        val heard = try {
-            val file = ModelStore(application).installed(LANG_ID_FILE)
-            if (file == null) null else {
-                val det = langId ?: LangIdContext.load(file.absolutePath).also { langId = it }
-                det.detect(data, speech.languages)?.also {
-                    printMessage("language: ${it.code} (p=${"%.2f".format(it.p)}, in-set ${"%.2f".format(it.allowedMass)}, ${data.size / 16} ms)\n")
-                }
-            }
-        } catch (e: Exception) {
-            Log.w(LOG_TAG, e)
-            null
-        }
+        val heard = detectAmong(data, speech.languages)
         // A doubtful read is not acted on: Canary told the wrong source language writes that
         // language, so English speech came out Spanish once. Only a sure read of enough speech
         // locks the recording; a short or unsure first piece is English for now and the next
@@ -676,6 +720,20 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         val guess = if (sure) heard!!.code else "en"
         if (sure && data.size >= DETECT_LOCK_SAMPLES) detected = guess
         return guess
+    }
+
+    // The detector's read of [data] among [allowed], loading it on first use; null without it installed.
+    private suspend fun detectAmong(data: FloatArray, allowed: List<String>): Detection? = try {
+        val file = ModelStore(application).installed(LANG_ID_FILE)
+        if (file == null) null else {
+            val det = langId ?: LangIdContext.load(file.absolutePath).also { langId = it }
+            det.detect(data, allowed)?.also {
+                printMessage("language: ${it.code} (p=${"%.2f".format(it.p)}, in-set ${"%.2f".format(it.allowedMass)}, ${data.size / 16} ms)\n")
+            }
+        }
+    } catch (e: Exception) {
+        Log.w(LOG_TAG, e)
+        null
     }
 
     // A line over the strip for a moment. Every way a dictation can end with nothing typed says
@@ -741,7 +799,14 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     /** The engine's text for [data], with its special tokens removed; null without an engine. */
     private suspend fun recognize(data: FloatArray): String? {
         val digits = sharedPref?.getBoolean(getString(R.string.digits), true) != false
-        val raw = engineLock.withLock { engine?.transcribe(data, threads(), spokenLanguage(data), translateTo(), vocabulary(), digits) }?.trim() ?: return null
+        val lang = spokenLanguage(data)
+        // the piece goes to the ears that hear its language: the second model when the main one does not
+        val second = secondEngine
+        val raw = if (second != null && loadedModel?.hears(lang) != true && secondModel?.hears(lang) == true) {
+            secondLock.withLock { second.transcribe(data, threadsFor(secondModel), lang, null, vocabulary(), digits) }
+        } else {
+            engineLock.withLock { engine?.transcribe(data, threads(), lang, translateTo(), vocabulary(), digits) }
+        }?.trim() ?: return null
         // remove special tokens like [MUSIC] or [BLANK_AUDIO]
         // bizarrely, it sometimes also does *music* or (music) so handle these case-s too
         // there's another case with flanking ♪ but it seems slightly different
@@ -801,6 +866,9 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
                 engineLock = Mutex()
                 engine = null
                 loadedModel = null
+                secondLock = Mutex()
+                secondEngine = null
+                secondModel = null
                 prepare()
                 return
             }

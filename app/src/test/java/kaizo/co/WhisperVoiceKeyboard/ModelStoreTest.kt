@@ -5,9 +5,12 @@ import kaizo.co.WhisperVoiceKeyboard.models.detectFormat
 import kaizo.co.WhisperVoiceKeyboard.models.isEnglishOnly
 import kaizo.co.WhisperVoiceKeyboard.models.labelFor
 import kaizo.co.WhisperVoiceKeyboard.models.languageFor
+import kaizo.co.WhisperVoiceKeyboard.models.hears
+import kaizo.co.WhisperVoiceKeyboard.models.secondEarsFor
 import kaizo.co.WhisperVoiceKeyboard.models.safeModelFileName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -76,6 +79,36 @@ class ModelStoreTest {
         // nothing listed: the file name rule as before
         val tiny = kaizo.co.WhisperVoiceKeyboard.models.ModelEntry("asset:ggml-tiny.en-q8_0.bin", "ggml-tiny.en-q8_0.bin", 1, builtIn = true)
         assertEquals("en", languageFor(tiny, "pt"))
+    }
+
+    @Test
+    fun aPairBorrowsEarsForTheSideTheModelDoesNotHear() {
+        val m = kaizo.co.WhisperVoiceKeyboard.models.ModelEngine.PARAKEET_CPP
+        val t = kaizo.co.WhisperVoiceKeyboard.models.ModelEngine.TRANSCRIBE_CPP
+        fun entry(id: String, size: Long, engine: kaizo.co.WhisperVoiceKeyboard.models.ModelEngine = kaizo.co.WhisperVoiceKeyboard.models.ModelEngine.WHISPER_CPP, langs: List<String> = emptyList(), builtIn: Boolean = false) =
+            kaizo.co.WhisperVoiceKeyboard.models.ModelEntry("x:$id", id, size, builtIn = builtIn, engine = engine, languages = langs)
+        val tinyEn = entry("ggml-tiny.en-q8_0.bin", 44_000_000, builtIn = true)
+        val small = entry("ggml-small-q5_1.bin", 190_000_000)
+        val ja = entry("tdt_ctc-0.6b-ja-q8_0.gguf", 927_000_000, m, listOf("ja"))
+        val granite = entry("granite.gguf", 2_559_000_000, t, listOf("en", "fr", "de", "es", "pt", "ja"))
+        val canary = entry("canary.gguf", 218_000_000, t, listOf("en", "de", "es", "fr"))
+        val ptOnly = entry("pt.gguf", 300_000_000, t, listOf("pt"))
+        val qwen = entry("qwen.gguf", 2_497_000_000, kaizo.co.WhisperVoiceKeyboard.models.ModelEngine.LLAMA_CPP)
+        val all = listOf(tinyEn, small, ja, granite, canary, ptOnly, qwen)
+        val pair = listOf("en", "ja")
+        assertTrue(tinyEn.hears("en")); assertFalse(tinyEn.hears("ja"))
+        assertTrue(small.hears("ja")); assertFalse(ja.hears("en")); assertTrue(granite.hears("ja"))
+        // Parakeet Japanese borrows the smallest English-only ears, not multilingual Whisper or Granite
+        assertEquals(tinyEn.id, secondEarsFor(ja, pair, all)?.id)
+        // Whisper Tiny (English) borrows the one-language Japanese model over Granite's six
+        assertEquals(ja.id, secondEarsFor(tinyEn, pair, all)?.id)
+        assertEquals(ja.id, secondEarsFor(canary, pair, all)?.id)
+        // a model that hears both sides needs nothing; one that hears neither gets nothing
+        assertNull(secondEarsFor(granite, pair, all))
+        assertNull(secondEarsFor(small, pair, all))
+        assertNull(secondEarsFor(ptOnly, pair, all))
+        // the translator is never ears
+        assertNull(secondEarsFor(ja, pair, listOf(ja, qwen)))
     }
 
     @Test
