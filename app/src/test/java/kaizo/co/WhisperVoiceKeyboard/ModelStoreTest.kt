@@ -62,6 +62,29 @@ class ModelStoreTest {
         assertEquals("pt", languageFor("ggml-base-q5_1.bin", "pt"))
         assertEquals("auto", languageFor("ggml-tiny.bin", "auto"))
     }
+
+    @Test
+    fun aModelOfOneLanguageIsAlwaysAskedForIt() {
+        val ja = kaizo.co.WhisperVoiceKeyboard.models.ModelEntry(
+            "file:ja.gguf", "ja.gguf", 1, builtIn = false,
+            engine = kaizo.co.WhisperVoiceKeyboard.models.ModelEngine.PARAKEET_CPP, languages = listOf("ja")
+        )
+        assertEquals("ja", languageFor(ja, "en"))
+        assertEquals("ja", languageFor(ja, "auto"))
+        // several listed languages: the setting still chooses
+        assertEquals("de", languageFor(ja.copy(languages = listOf("en", "de")), "de"))
+        // nothing listed: the file name rule as before
+        val tiny = kaizo.co.WhisperVoiceKeyboard.models.ModelEntry("asset:ggml-tiny.en-q8_0.bin", "ggml-tiny.en-q8_0.bin", 1, builtIn = true)
+        assertEquals("en", languageFor(tiny, "pt"))
+    }
+
+    @Test
+    fun theCatalogFillsInLanguagesAFileDoesNotName() {
+        val bare = kaizo.co.WhisperVoiceKeyboard.models.GgufInfo("parakeet", isParakeetCpp = true, license = null)
+        assertEquals(listOf("ja"), kaizo.co.WhisperVoiceKeyboard.models.languagesOf("tdt_ctc-0.6b-ja-q8_0.gguf", bare))
+        assertEquals(listOf("en", "de"), kaizo.co.WhisperVoiceKeyboard.models.languagesOf("tdt_ctc-0.6b-ja-q8_0.gguf", bare.copy(languages = listOf("en", "de"))))
+        assertEquals(emptyList<String>(), kaizo.co.WhisperVoiceKeyboard.models.languagesOf("unknown.gguf", bare))
+    }
 }
 
 class CpuFeaturesTest {

@@ -320,6 +320,8 @@ fun ModelSettings() {
                 supportingContent = {
                     Text(
                         when {
+                            // a model of one language (Parakeet Japanese) is asked for that one, whatever is set
+                            active.languages.size == 1 -> languageName(active.languages[0])
                             active.engine == ModelEngine.PARAKEET_CPP -> stringResource(R.string.language_model_decides)
                             active.englishOnly -> stringResource(R.string.language_english_only)
                             // Auto on Canary: the detector decides, once it is installed
@@ -344,7 +346,7 @@ fun ModelSettings() {
                     }
                 },
                 modifier = Modifier.clickable(
-                    enabled = !active.englishOnly && active.engine != ModelEngine.PARAKEET_CPP
+                    enabled = !active.englishOnly && active.engine != ModelEngine.PARAKEET_CPP && active.languages.size != 1
                 ) { menuOpen = true }
             )
 

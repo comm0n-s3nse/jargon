@@ -95,6 +95,14 @@ fun isEnglishOnly(fileName: String): Boolean = Regex("""\.en([-_.]|$)""").contai
 fun languageFor(fileName: String, setting: String): String =
     if (isEnglishOnly(fileName)) "en" else setting
 
+/** The same for an installed model: one that lists a single language is always asked for that one. */
+fun languageFor(model: ModelEntry, setting: String): String =
+    model.languages.singleOrNull() ?: languageFor(model.fileName, setting)
+
+/** What a model listens to: its file's own list, else what the catalog knows about that file. */
+fun languagesOf(fileName: String, info: GgufInfo?): List<String> =
+    info?.languages.orEmpty().ifEmpty { catalogFor(fileName)?.languages.orEmpty() }
+
 data class ModelEntry(
     val id: String, // "asset:<file>" for the bundled model, "file:<name>" for an imported one
     val fileName: String,
@@ -139,7 +147,7 @@ class ModelStore(private val context: Context) {
                 val engine = engineFor(f.name, info) ?: return@mapNotNull null // not a model we can run
                 ModelEntry(
                     "file:${f.name}", f.name, f.length(), builtIn = false, engine = engine,
-                    arch = info?.architecture, languages = info?.languages.orEmpty()
+                    arch = info?.architecture, languages = languagesOf(f.name, info)
                 )
             }
         return bundled + added
@@ -253,7 +261,7 @@ class ModelStore(private val context: Context) {
                     ModelEntry(
                         "file:$name", name, target.length(), builtIn = false,
                         engine = engineFor(name, info) ?: ModelEngine.WHISPER_CPP, arch = info?.architecture,
-                        languages = info?.languages.orEmpty()
+                        languages = languagesOf(name, info)
                     )
                 } finally {
                     part.delete()
@@ -289,7 +297,7 @@ class ModelStore(private val context: Context) {
             ModelEntry(
                 "file:$fileName", fileName, target.length(), builtIn = false,
                 engine = engineFor(fileName, info) ?: ModelEngine.WHISPER_CPP, arch = info?.architecture,
-                languages = info?.languages.orEmpty()
+                languages = languagesOf(fileName, info)
             )
         } finally {
             part.delete()

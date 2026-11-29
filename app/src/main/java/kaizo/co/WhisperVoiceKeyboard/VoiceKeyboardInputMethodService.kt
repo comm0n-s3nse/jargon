@@ -614,8 +614,8 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         sharedPref?.getString(VOCABULARY_KEY, null)?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
 
     private fun language(): String {
-        val file = loadedModel?.fileName ?: return "en"
-        return languageFor(file, sharedPref?.getString(LANGUAGE_KEY, "en") ?: "en")
+        val model = loadedModel ?: return "en"
+        return languageFor(model, sharedPref?.getString(LANGUAGE_KEY, "en") ?: "en")
     }
 
     private fun checkBoolPref(resource: Int): Boolean? {

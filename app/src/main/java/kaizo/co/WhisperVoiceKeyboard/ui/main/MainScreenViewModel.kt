@@ -128,9 +128,8 @@ class MainScreenViewModel(private val application: Application) : ViewModel() {
             Threads.effective(sharedPref, application.getString(R.string.num_threads), maxThreads, loadedModel?.id)
         printMessage("Transcribing data...\n")
         val start = System.currentTimeMillis()
-        val language = languageFor(
-            loadedModel?.fileName.orEmpty(), sharedPref.getString(LANGUAGE_KEY, "en") ?: "en"
-        )
+        val setting = sharedPref.getString(LANGUAGE_KEY, "en") ?: "en"
+        val language = loadedModel?.let { languageFor(it, setting) } ?: setting
         val text = whisperContext?.transcribeData(data, numThreads = nThreads, language = language)
         val elapsed = System.currentTimeMillis() - start
         printMessage("Done ($elapsed ms): \n$text\n")

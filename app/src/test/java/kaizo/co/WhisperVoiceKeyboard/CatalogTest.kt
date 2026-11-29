@@ -48,6 +48,8 @@ class CatalogTest {
         assertEquals(ModelEngine.WHISPER_CPP, CATALOG.first { it.id == "whisper-tiny" }.engine)
         assertEquals(ModelEngine.WHISPER_CPP, CATALOG.first { it.id == "whisper-small" }.engine)
         assertEquals(ModelEngine.PARAKEET_CPP, CATALOG.first { it.id == "fluid-speech-mini" }.engine)
+        assertEquals(ModelEngine.PARAKEET_CPP, CATALOG.first { it.id == "parakeet-ja" }.engine)
+        assertEquals(listOf("ja"), CATALOG.first { it.id == "parakeet-ja" }.languages)
         assertEquals(ModelEngine.TRANSCRIBE_CPP, CATALOG.first { it.id == "canary-1b" }.engine)
         // a .bin is whisper.cpp's and a .gguf never is
         for (m in CATALOG) assertEquals(m.file.endsWith(".bin"), m.engine == ModelEngine.WHISPER_CPP)

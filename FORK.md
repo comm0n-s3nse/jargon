@@ -124,6 +124,19 @@ it can sit next to the Play or F-Droid app.
 - **Numbers as digits** (1.2): "forty ninety" → 4090, "nineteen eighty four" → 1984, "three point
   one four" → 3.14; a number word on its own below ten stays a word. A Behavior switch.
 - **Double-tap on the mic** (1.2) says, in the language you speak, that the offline agent is coming.
+- **Japanese** (1.2.1): kana and kanji take no spaces around them or between pieces; 。！？ end
+  sentences; まる, てん, はてな, びっくりマーク, なかぐろ and 改行 are spoken marks (the hiragana まる and
+  てん only after a sentence-final syllable, since they also end verbs), and 〜の絵文字 names an emoji.
+  Drafted without a native speaker, corrections welcome.
+- **Parakeet 0.6B Japanese** (1.2.1) in the catalog: NVIDIA's Japanese hybrid TDT-CTC model, through
+  parakeet.cpp, 927 MB at Q8_0, about 950 MB of memory. On a OnePlus 15 the CLI loaded it in 0.8 s and
+  wrote a 6.8 s sentence in 0.9 s more at 4 threads (8 threads were twice as slow). A model whose file or
+  catalog entry lists one language is always asked for that language, whatever "I speak" says, so the
+  Japanese phrases and text rules follow the model.
+- **A dictation that types nothing says why** (1.2.1): nothing heard, nothing recognized, another app
+  has the microphone (Android's own silencing report), the microphone would not open or cut out, the
+  model stopped answering (dropped and reloaded after 90 s), or the field refused the text (then it is
+  on the clipboard). Each is a short notice on the strip and a warning in logcat.
 - **About and licenses screen** (Settings): credits for Kaiboard, whisper.cpp, Whisper, parakeet.cpp,
   ggml and the Android libraries, each with its license text, as BSD-3 and MIT require.
 
@@ -146,10 +159,11 @@ Used today:
   the interface and the idea are Kai's.
 - **whisper.cpp** by Georgi Gerganov and contributors, MIT, and **Whisper** by OpenAI, MIT.
 
-Under evaluation, not shipped (listed so credit is not forgotten if they are):
+Offered for download in Settings, not bundled:
 
 - **parakeet.cpp** by its authors, MIT.
 - **Fluid Speech Mini** by FluidVoice Labs, CC BY 4.0, built on NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0).
 - **Canary 180M Flash** and **Canary 1B v2** by NVIDIA, CC BY 4.0, converted by handy-computer.
+- **Parakeet TDT-CTC 0.6B Japanese** by NVIDIA, CC BY 4.0, converted for parakeet.cpp by kun432.
 - **GitHub and X marks** from Simple Icons, CC0.
   CC BY 4.0 requires crediting it as "Fluid Speech Mini by FluidVoice".

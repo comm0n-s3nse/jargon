@@ -23,6 +23,7 @@ data class CatalogModel(
     val translates: Boolean = false, // listed under "Translation model": it writes in a language you choose
     val recommended: Boolean = false, // the one to get, for a phone with the room: said so in its row
     val hidden: Boolean = false, // not a speech model: never listed or selectable, fetched when a setting needs it
+    val languages: List<String> = emptyList(), // what it listens to, for a file whose header does not say
 ) {
     val downloadable get() = url != null
     val needsGguf get() = engine != ModelEngine.WHISPER_CPP
@@ -34,6 +35,8 @@ private const val HF = "https://huggingface.co"
 private const val CANARY_RAM_MB = 1250
 // peak resident memory of transcribe.cpp's CLI on a OnePlus 15, 7.5 s clip, Q8_0, 4 threads
 private const val CANARY_180M_RAM_MB = 390
+// peak resident memory of parakeet.cpp's CLI on a OnePlus 15, 6.8 s clip, Q8_0, 4 threads: 953 MB
+private const val PARAKEET_JA_RAM_MB = 950
 
 // RAM figures are peak resident memory measured on phones for a 7.5 s clip, rounded (see each model's
 // note in KAIBOARD.md); the
@@ -106,6 +109,23 @@ val CATALOG = listOf(
         sha256 = "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
         sizeBytes = 190_085_487,
         translates = true,
+    ),
+    CatalogModel(
+        id = "parakeet-ja", name = "Parakeet 0.6B Japanese", by = "NVIDIA",
+        file = "tdt_ctc-0.6b-ja-q8_0.gguf", ramMb = PARAKEET_JA_RAM_MB,
+        summary = "Japanese only, with punctuation",
+        about = "NVIDIA's Japanese model, trained on 35,000 hours of natural Japanese speech. It writes " +
+            "\u3002 and \u3001 itself, and some words may come out in kana rather than kanji. On read speech " +
+            "it comes within about a point of Whisper Large's accuracy, and on a 2025 phone a seven-second " +
+            "sentence was on screen about a second after the stop. Japanese only; a big download that needs " +
+            "a roomy phone.",
+        credit = "Parakeet-TDT_CTC-0.6B-ja by NVIDIA, CC BY 4.0, converted for parakeet.cpp by kun432.",
+        url = "$HF/kun432/parakeet-cpp-ja-gguf/resolve/main/tdt_ctc-0.6b-ja-q8_0.gguf",
+        sha256 = "21372517c9e27e869aa4b7086734d7de23bb55aab9b6e408ad25fa134bd61394",
+        sizeBytes = 927_021_216,
+        note = "Needs a phone from about 2019 or newer.",
+        engine = ModelEngine.PARAKEET_CPP,
+        languages = listOf("ja"),
     ),
     CatalogModel(
         id = "canary-1b", name = "Canary 1B", by = "NVIDIA",

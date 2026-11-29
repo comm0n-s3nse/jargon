@@ -104,6 +104,11 @@ private val CREDITS = listOf(
         "Not included in the app. Credit: \"Fluid Speech Mini by FluidVoice\", built on NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0).",
         "https://huggingface.co/FluidVoice-Labs/fluid-speech-mini-gguf"
     ),
+    Credit(
+        "Parakeet 0.6B Japanese (a model you can add)", "NVIDIA, converted by kun432", "CC BY 4.0",
+        "Not included in the app. Credit: \"Parakeet-TDT_CTC-0.6B-ja by NVIDIA\", converted for parakeet.cpp.",
+        "https://huggingface.co/kun432/parakeet-cpp-ja-gguf"
+    ),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
