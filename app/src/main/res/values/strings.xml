@@ -127,7 +127,8 @@
     <string name="tutorial_title">Gesture tutorial</string>
     <string name="tutorial_description">A minute with the three keys</string>
     <string name="tutorial_needs_setup">Enable the keyboard and the microphone first</string>
-    <string name="tutorial_leave">Skip</string>
+    <string name="tutorial_leave">Leave</string>
+    <string name="tutorial_skip_step">Skip this step</string>
     <string name="tut_tap">Tap the microphone, say a few words, then tap the check.</string>
     <string name="tut_tap_hint">Tap to record, tap again to finish. Your words land in the box below.</string>
     <string name="tut_tap_cancel">Tap the microphone again, then tap the X.</string>
@@ -147,6 +148,7 @@
     <string name="tut_bring_back">Bring Jargon back</string>
     <string name="tut_switch_to">Switch to Jargon</string>
     <string name="tut_box">Your words land here</string>
+    <string name="tut_box_keeps">This box keeps the keyboard up</string>
     <string name="tut_clear">Clear</string>
     <string name="model_recommended">Recommended</string>
     <string name="vocabulary_title">Vocabulary</string>

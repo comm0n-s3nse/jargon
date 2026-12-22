@@ -93,6 +93,8 @@ fun TutorialScreen(onDone: () -> Unit, onLeave: () -> Unit) {
                 )
             }
             Spacer(Modifier.weight(1f))
+            // one step can be skipped on its own; Leave ends the whole tutorial
+            TextButton(onClick = { Tutorial.advance() }) { Text(stringResource(R.string.tutorial_skip_step), color = Color(0xFFAAAAAA)) }
             TextButton(onClick = onLeave) { Text(stringResource(R.string.tutorial_leave), color = Color(0xFFAAAAAA)) }
         }
         Spacer(Modifier.height(32.dp))
@@ -118,12 +120,13 @@ fun TutorialScreen(onDone: () -> Unit, onLeave: () -> Unit) {
             }
         }
         Spacer(Modifier.weight(1f))
-        // the box only when the step types into it; on the others it was taken for the task
+        // The box is on every step, typing or not: the keyboard only shows while a field has focus,
+        // and without it the hold-cancel, flick and hold-enter steps had no keyboard to do them on.
         val typing = step == Step.TAP || step == Step.HOLD || step == Step.TAP_CANCEL || step == Step.UNDO
-        if (typing) OutlinedTextField(
+        OutlinedTextField(
             value = typed,
             onValueChange = { typed = it },
-            placeholder = { Text(stringResource(R.string.tut_box), color = Color(0xFF777777)) },
+            placeholder = { Text(stringResource(if (typing) R.string.tut_box else R.string.tut_box_keeps), color = Color(0xFF777777)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focus),
@@ -131,7 +134,7 @@ fun TutorialScreen(onDone: () -> Unit, onLeave: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-            if (typing && typed.isNotEmpty()) TextButton(onClick = { typed = "" }) { Text(stringResource(R.string.tut_clear)) }
+            if (typed.isNotEmpty()) TextButton(onClick = { typed = "" }) { Text(stringResource(R.string.tut_clear)) }
         }
     }
 }
