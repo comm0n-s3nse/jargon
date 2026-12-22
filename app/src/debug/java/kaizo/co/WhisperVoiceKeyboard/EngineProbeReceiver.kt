@@ -45,14 +45,17 @@ class EngineProbeReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Default).launch {
             val loaded = mutableListOf<Pair<String, SpeechEngine>>()
             var llm: LlmContext? = null
+            var llmArch: String? = null
             try {
                 for (path in paths) {
                     val file = File(path)
-                    val engine = engineFor(file.name, Gguf.read(file))
+                    val info = Gguf.read(file)
+                    val engine = engineFor(file.name, info)
                         ?: throw IllegalStateException("${file.name}: no engine for this file")
                     val t0 = SystemClock.elapsedRealtime()
                     if (engine == ModelEngine.LLAMA_CPP) {
                         llm = LlmContext.load(path, threads)
+                        llmArch = info?.architecture
                         Log.i(TAG, "${file.name}: engine=$engine (translator), loaded in ${SystemClock.elapsedRealtime() - t0} ms")
                         continue
                     }
@@ -86,7 +89,7 @@ class EngineProbeReceiver : BroadcastReceiver() {
                     for (s in listOfNotNull(text) + transcripts) {
                         repeat(runs) { i ->
                             val t0 = SystemClock.elapsedRealtime()
-                            val out = Translator.clean(translator.complete(Translator.systemPrompt(target), s, Translator.MAX_TOKENS))
+                            val out = Translator.translate(translator, llmArch, null, target, s)
                             Log.i(TAG, "translate -> $target run ${i + 1}: ${SystemClock.elapsedRealtime() - t0} ms: $s => $out")
                         }
                     }

@@ -445,7 +445,7 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         if (statusText == getString(R.string.no_model_hint)) statusText = null
         val needsLoad = engine == null || loadedModel?.id != wanted.id
         val userKey = application.getString(R.string.num_threads)
-        val installedTranslator = store.translator()
+        val installedTranslator = store.translator(prefs)
         translatorAvailable = installedTranslator != null
         val wantedTranslator = installedTranslator?.takeIf { translateSetting() !is TranslateSetting.Off }
         val needsTranslator = wantedTranslator?.id != translatorModel?.id
@@ -587,7 +587,9 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         val before = statusText
         statusText = getString(R.string.translator_loading)
         try {
-            translator = store.openTranslator(wanted, threads())
+            // the fast cores, not the speech model's tuned count: a text model's pass waits for its
+            // slowest thread, and the efficiency cores halve its speed
+            translator = store.openTranslator(wanted, Threads.fastCores(maxThreads))
             translatorModel = wanted
             printMessage("Loaded translator ${wanted.fileName}.\n")
         } catch (e: Exception) {
@@ -599,8 +601,8 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
 
     // "Write in" with a translator: the speech model's text goes through the language model. The
     // spoken marks ("question mark") are applied first, in the language spoken, so they are not
-    // translated as words. Null when there is nothing to translate, or the translator failed: then
-    // the text is typed as heard.
+    // translated as words; spoken emoji are not, since an emoji is nothing to say across a counter.
+    // Null when there is nothing to translate, or the translator failed: then the text is typed as heard.
     private suspend fun translateIfAsked(text: String): String? {
         val llm = translator ?: return null
         val spokenLang = (detected ?: language()).takeIf { it != "auto" }
@@ -610,19 +612,18 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
             is TranslateSetting.Between -> setting.targetFor(spokenLang, text)
         } ?: return null
         val marksLang = spokenLang ?: "en"
-        val source = SpokenText.punctuation(SpokenText.emoji(text, marksLang), capitalize = true, lang = marksLang).text
+        val source = SpokenText.punctuation(text, capitalize = true, lang = marksLang).text
         val before = statusText
         statusText = getString(R.string.translating)
         return try {
-            val reply = withTimeoutOrNull(ENGINE_TIMEOUT_MS) { llm.complete(Translator.systemPrompt(target), source, Translator.MAX_TOKENS) }
+            val reply = withTimeoutOrNull(ENGINE_TIMEOUT_MS) { Translator.translate(llm, translatorModel?.arch, spokenLang, target, source) }
             if (reply == null) {
                 Log.w(LOG_TAG, "the translator gave no answer in $ENGINE_TIMEOUT_MS ms")
                 showNotice(getString(R.string.notice_translation_failed))
                 null
             } else {
-                val out = Translator.clean(reply)
-                printMessage("translated [${spokenLang ?: "?"} -> $target]: $out\n")
-                out.takeIf { it.isNotEmpty() }
+                printMessage("translated [${spokenLang ?: "?"} -> $target]: $reply\n")
+                reply.takeIf { it.isNotEmpty() }
             }
         } catch (e: Exception) {
             Log.w(LOG_TAG, e)

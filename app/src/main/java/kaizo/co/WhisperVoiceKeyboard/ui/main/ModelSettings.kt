@@ -52,6 +52,7 @@ import kaizo.co.WhisperVoiceKeyboard.models.ModelDownloader
 import kaizo.co.WhisperVoiceKeyboard.models.ModelEntry
 import kaizo.co.WhisperVoiceKeyboard.models.ModelEngine
 import kaizo.co.WhisperVoiceKeyboard.models.TRANSLATE_KEY
+import kaizo.co.WhisperVoiceKeyboard.models.TRANSLATOR_KEY
 import kaizo.co.WhisperVoiceKeyboard.models.ModelImportException
 import kaizo.co.WhisperVoiceKeyboard.models.ModelStore
 import kaizo.co.WhisperVoiceKeyboard.models.catalogFor
@@ -178,10 +179,11 @@ fun ModelSettings() {
     }
 
     val active = models.firstOrNull { it.id == activeId } ?: models.firstOrNull()
-    // the translator is not a speech model, so it is not in [models], but its row needs to know it is here
-    val translatorEntry = store.translator()
-    val translatorInstalled = translatorEntry != null
-    val installed = (models + listOfNotNull(translatorEntry)).associateBy { it.fileName }
+    // the translators are not speech models, so they are not in [models], but their rows need to know they are here
+    var translatorId by remember { mutableStateOf(store.translator(prefs)?.id ?: "") }
+    val translators = store.translators()
+    val translatorInstalled = translators.isNotEmpty()
+    val installed = (models + translators).associateBy { it.fileName }
     // A translating model (Canary) cannot detect what is spoken, so "auto" is not offered for it, and
     // both lists show only the languages the model's own file says it supports.
     val offered = languagesFor(active)
@@ -198,13 +200,21 @@ fun ModelSettings() {
         note = context.getString(R.string.model_switch_note)
     }
 
+    fun selectTranslator(model: ModelEntry) {
+        prefs.edit().putString(TRANSLATOR_KEY, model.id).apply()
+        translatorId = model.id
+        note = context.getString(R.string.model_switch_note)
+    }
+
     fun remove(model: ModelEntry) {
         if (model.id == active?.id) {
             prefs.edit().remove(ACTIVE_MODEL_KEY).apply()
             activeId = models.firstOrNull { it.builtIn }?.id ?: ""
         }
+        if (model.id == translatorId) prefs.edit().remove(TRANSLATOR_KEY).apply()
         store.remove(model)
         models = store.list()
+        translatorId = store.translator(prefs)?.id ?: ""
     }
 
     // the active model's section is where its language rows go
@@ -225,7 +235,7 @@ fun ModelSettings() {
     Column {
         // one recommended model, installed or not
         @Composable
-        fun catalogRow(c: CatalogModel, selectable: Boolean = true) {
+        fun catalogRow(c: CatalogModel, selectable: Boolean = true, translatorRow: Boolean = false) {
             val entry = installed[c.file]
             val supported = !c.needsGguf || CpuFeatures.supportsGguf()
             val headline = "${c.name} · ${c.by}"
@@ -239,8 +249,11 @@ fun ModelSettings() {
                         )
                     },
                     leadingContent = {
-                        if (selectable) RadioButton(selected = entry.id == active?.id, onClick = null)
-                        else Icon(Icons.Outlined.Translate, null)
+                        when {
+                            translatorRow -> RadioButton(selected = entry.id == translatorId, onClick = null)
+                            selectable -> RadioButton(selected = entry.id == active?.id, onClick = null)
+                            else -> Icon(Icons.Outlined.Translate, null)
+                        }
                     },
                     trailingContent = {
                         if (entry.builtIn) {
@@ -249,7 +262,9 @@ fun ModelSettings() {
                             TextButton(onClick = { remove(entry) }, contentPadding = FlushEnd) { Text(stringResource(R.string.model_remove)) }
                         }
                     },
-                    modifier = Modifier.clickable(enabled = supported && selectable) { select(entry) }
+                    modifier = Modifier.clickable(enabled = supported && (selectable || translatorRow)) {
+                        if (translatorRow) selectTranslator(entry) else select(entry)
+                    }
                 )
             } else {
                 ListItem(
@@ -419,7 +434,7 @@ fun ModelSettings() {
 
         // the text model that translates what any speech model heard: "Write in" then works for every model
         header(R.string.translator_header)
-        CATALOG.filter { it.translator }.forEach { catalogRow(it, selectable = false) }
+        CATALOG.filter { it.translator }.forEach { catalogRow(it, selectable = false, translatorRow = true) }
 
         ListItem(
             headlineContent = { Text(stringResource(R.string.model_add)) },

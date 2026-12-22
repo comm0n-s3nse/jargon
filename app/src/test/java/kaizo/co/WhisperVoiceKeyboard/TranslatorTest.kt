@@ -51,4 +51,21 @@ class TranslatorTest {
         assertEquals("Slovenian", Translator.languageName("sl"))
         assertEquals("Finnish", Translator.languageName("fi"))
     }
+
+    @Test
+    fun plamoIsAskedInItsOwnTaggedFormat() {
+        assertEquals(Translator.Family.PLAMO, Translator.family("plamo3"))
+        assertEquals(Translator.Family.CHAT, Translator.family("qwen3"))
+        assertEquals(Translator.Family.CHAT, Translator.family(null))
+        assertEquals(
+            "<|plamo:tag|>dataset<|plamo:msg|>translation" +
+                "<|plamo:tag|>input<|plamo:key|>lang<|plamo:val|>English<|plamo:msg|>Where is the nearest station?" +
+                "<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>Japanese<|plamo:key|>form<|plamo:val|>polite<|plamo:msg|>",
+            Translator.plamoPrompt("en", "ja", "Where is the nearest station?")
+        )
+        // into English there is no form to ask for
+        assertTrue(Translator.plamoPrompt("ja", "en", "駅はどこですか").endsWith("<|plamo:val|>English<|plamo:msg|>"))
+        // a tag the model may echo after its answer is not part of the translation
+        assertEquals("一番近い駅はどこですか？", Translator.clean("一番近い駅はどこですか？<|plamo:tag|>input"))
+    }
 }

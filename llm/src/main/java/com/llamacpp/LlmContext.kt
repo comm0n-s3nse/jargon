@@ -22,6 +22,15 @@ class LlmContext private constructor(private var ptr: Long) {
             String(bytes, Charsets.UTF_8)
         }
 
+    /** The model's continuation of [prompt], already written in the model's own format, at most [maxTokens] long. */
+    suspend fun completeRaw(prompt: String, maxTokens: Int = 256): String =
+        withContext(scope.coroutineContext) {
+            require(ptr != 0L)
+            val bytes = LlmLib.completeRaw(ptr, prompt.toByteArray(), maxTokens)
+                ?: throw RuntimeException("llm failed: ${LlmLib.lastError()}")
+            String(bytes, Charsets.UTF_8)
+        }
+
     suspend fun release() = withContext(scope.coroutineContext) {
         if (ptr != 0L) {
             LlmLib.free(ptr)
@@ -48,4 +57,5 @@ private object LlmLib {
     external fun lastError(): String
     external fun free(ctx: Long)
     external fun complete(ctx: Long, system: ByteArray, user: ByteArray, maxTokens: Int): ByteArray?
+    external fun completeRaw(ctx: Long, prompt: ByteArray, maxTokens: Int): ByteArray?
 }

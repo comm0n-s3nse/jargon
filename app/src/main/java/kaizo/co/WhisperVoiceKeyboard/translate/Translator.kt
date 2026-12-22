@@ -1,5 +1,6 @@
 package kaizo.co.WhisperVoiceKeyboard.translate
 
+import com.llamacpp.LlmContext
 import kaizo.co.WhisperVoiceKeyboard.isCjkText
 import java.util.Locale
 
@@ -48,6 +49,44 @@ sealed class TranslateSetting {
 object Translator {
     const val MAX_TOKENS = 256
 
+    /**
+     * How a model is asked. CHAT: a system instruction and a user message in the model's chat
+     * template (Qwen and the like). PLAMO: Preferred Networks' translation models read their own
+     * tagged format, which llama.cpp's template function does not know, so the prompt is written here.
+     */
+    enum class Family { CHAT, PLAMO }
+
+    /** The prompt family for a GGUF's general.architecture. */
+    fun family(arch: String?): Family = if (arch == "plamo3" || arch == "plamo2") Family.PLAMO else Family.CHAT
+
+    /**
+     * PLaMo Translate's prompt: a translation record with the input in [source] and the output asked
+     * in [target], the polite form for Japanese (the register for talking with strangers). The model
+     * answers with the translation and closes it with its tag token, which ends generation.
+     */
+    fun plamoPrompt(source: String, target: String, text: String, polite: Boolean = true): String {
+        val form = if (polite && target == "ja") "<|plamo:key|>form<|plamo:val|>polite" else ""
+        return "<|plamo:tag|>dataset<|plamo:msg|>translation" +
+            "<|plamo:tag|>input<|plamo:key|>lang<|plamo:val|>${languageName(source)}<|plamo:msg|>$text" +
+            "<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>${languageName(target)}$form<|plamo:msg|>"
+    }
+
+    /**
+     * [text] translated into [target] by [llm], a model of architecture [arch]. [source] is the language
+     * spoken when known; otherwise Japanese or Chinese characters mean that side of the pair, and
+     * anything else means English. The reply comes back cleaned, empty when the model gave nothing.
+     */
+    suspend fun translate(llm: LlmContext, arch: String?, source: String?, target: String, text: String): String {
+        val reply = when (family(arch)) {
+            Family.PLAMO -> {
+                val src = source ?: if (isCjkText(text)) (if (target == "ja") "zh" else "ja") else "en"
+                llm.completeRaw(plamoPrompt(src, target, text), MAX_TOKENS)
+            }
+            Family.CHAT -> llm.complete(systemPrompt(target), text, MAX_TOKENS)
+        }
+        return clean(reply)
+    }
+
     private val NAMES = mapOf(
         "en" to "English", "ja" to "Japanese", "pt" to "Portuguese", "es" to "Spanish", "fr" to "French",
         "de" to "German", "it" to "Italian", "nl" to "Dutch", "pl" to "Polish", "sv" to "Swedish",
@@ -67,7 +106,7 @@ object Translator {
 
     /** The model's reply stripped of what is not the translation: thinking, a label, quotes, commentary. */
     fun clean(reply: String): String {
-        var s = reply.replace(Regex("""(?s)<think>.*?</think>"""), "").trim()
+        var s = reply.replace(Regex("""(?s)<think>.*?</think>"""), "").replace(Regex("""<\|plamo:[a-z]+\|>.*"""), "").trim()
         s = s.replace(Regex("""^(Translation|翻訳)\s*[:：]\s*""", RegexOption.IGNORE_CASE), "")
         // only the first paragraph: anything after a blank line is commentary
         s = s.split(Regex("""\n\s*\n"""))[0].trim()

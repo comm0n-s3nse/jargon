@@ -80,6 +80,60 @@ void trim_partial_utf8(std::string &s) {
     }
 }
 
+// Runs [prompt] through the model and returns the reply as UTF-8 bytes, or null on failure (then
+// lastError()). Special tokens written in the prompt (<|plamo:tag|>, <|im_start|>) are parsed as
+// such, and the vocabulary's BOS is added when its header asks for one.
+jbyteArray generate(JNIEnv *env, Llm *llm, const std::string &prompt, jint maxTokens) {
+    const int n_prompt = -llama_tokenize(llm->vocab, prompt.c_str(), (int32_t) prompt.size(), nullptr, 0, true, true);
+    if (n_prompt <= 0) { g_last_error = "could not tokenize the prompt"; return nullptr; }
+    if (n_prompt + maxTokens > llm->n_ctx) { g_last_error = "text too long for the model's context"; return nullptr; }
+    std::vector<llama_token> tokens(n_prompt);
+    if (llama_tokenize(llm->vocab, prompt.c_str(), (int32_t) prompt.size(), tokens.data(), n_prompt, true, true) < 0) {
+        g_last_error = "could not tokenize the prompt";
+        return nullptr;
+    }
+
+    // every call starts fresh: nothing of the previous text is remembered
+    llama_memory_clear(llama_get_memory(llm->ctx), true);
+    llama_sampler_reset(llm->smpl);
+
+    // the prompt goes in pieces of at most one batch; only the last piece asks for logits
+    llama_pos pos = 0;
+    while (pos < n_prompt - kBatch) {
+        batch_set_tokens(llm->batch, tokens.data() + pos, kBatch, pos);
+        llama_batch_ext_set_output_logits(llm->batch, kBatch - 1, false);
+        if (llama_process(llm->ctx, LLAMA_PROCESS_TYPE_DECODE, llm->batch) != 0) {
+            g_last_error = "the model failed to read the prompt";
+            return nullptr;
+        }
+        pos += kBatch;
+    }
+    std::string out;
+    int n_tokens = n_prompt - pos;
+    batch_set_tokens(llm->batch, tokens.data() + pos, n_tokens, pos);
+    char piece[256];
+    for (int generated = 0; generated < maxTokens; ) {
+        if (llama_process(llm->ctx, LLAMA_PROCESS_TYPE_DECODE, llm->batch) != 0) {
+            g_last_error = "the model failed to run";
+            return nullptr;
+        }
+        pos += n_tokens;
+        const llama_token id = llama_sampler_sample(llm->smpl, llm->ctx, -1);
+        if (llama_vocab_is_eog(llm->vocab, id)) break;
+        const int n = llama_token_to_piece(llm->vocab, id, piece, sizeof(piece), 0, true);
+        if (n > 0) out.append(piece, n);
+        generated++;
+        batch_set_tokens(llm->batch, &id, 1, pos);
+        n_tokens = 1;
+    }
+    trim_partial_utf8(out);
+
+    jbyteArray result = env->NewByteArray((jsize) out.size());
+    if (!result) { g_last_error = "out of memory"; return nullptr; }
+    env->SetByteArrayRegion(result, 0, (jsize) out.size(), reinterpret_cast<const jbyte *>(out.data()));
+    return result;
+}
+
 } // namespace
 
 extern "C" {
@@ -147,63 +201,23 @@ Java_com_llamacpp_LlmLib_free(JNIEnv *, jobject, jlong ptr) {
     delete llm;
 }
 
-// The assistant's reply as UTF-8 bytes, or null on failure (then lastError()). [system] and [user]
-// are UTF-8 bytes too, so emoji and other four-byte characters survive the trip through JNI.
+// A system + user exchange in the model's own chat template. [system] and [user] are UTF-8 bytes,
+// so emoji and other four-byte characters survive the trip through JNI.
 JNIEXPORT jbyteArray JNICALL
 Java_com_llamacpp_LlmLib_complete(JNIEnv *env, jobject, jlong ptr, jbyteArray system, jbyteArray user,
                                   jint maxTokens) {
     auto *llm = reinterpret_cast<Llm *>(ptr);
     if (!llm) { g_last_error = "no model"; return nullptr; }
+    return generate(env, llm, chat_prompt(llm->model, bytes_of(env, system), bytes_of(env, user)), maxTokens);
+}
 
-    const std::string prompt = chat_prompt(llm->model, bytes_of(env, system), bytes_of(env, user));
-    const int n_prompt = -llama_tokenize(llm->vocab, prompt.c_str(), (int32_t) prompt.size(), nullptr, 0, true, true);
-    if (n_prompt <= 0) { g_last_error = "could not tokenize the prompt"; return nullptr; }
-    if (n_prompt + maxTokens > llm->n_ctx) { g_last_error = "text too long for the model's context"; return nullptr; }
-    std::vector<llama_token> tokens(n_prompt);
-    if (llama_tokenize(llm->vocab, prompt.c_str(), (int32_t) prompt.size(), tokens.data(), n_prompt, true, true) < 0) {
-        g_last_error = "could not tokenize the prompt";
-        return nullptr;
-    }
-
-    // every call starts fresh: nothing of the previous text is remembered
-    llama_memory_clear(llama_get_memory(llm->ctx), true);
-    llama_sampler_reset(llm->smpl);
-
-    // the prompt goes in pieces of at most one batch; only the last piece asks for logits
-    llama_pos pos = 0;
-    while (pos < n_prompt - kBatch) {
-        batch_set_tokens(llm->batch, tokens.data() + pos, kBatch, pos);
-        llama_batch_ext_set_output_logits(llm->batch, kBatch - 1, false);
-        if (llama_process(llm->ctx, LLAMA_PROCESS_TYPE_DECODE, llm->batch) != 0) {
-            g_last_error = "the model failed to read the prompt";
-            return nullptr;
-        }
-        pos += kBatch;
-    }
-    std::string out;
-    int n_tokens = n_prompt - pos;
-    batch_set_tokens(llm->batch, tokens.data() + pos, n_tokens, pos);
-    char piece[256];
-    for (int generated = 0; generated < maxTokens; ) {
-        if (llama_process(llm->ctx, LLAMA_PROCESS_TYPE_DECODE, llm->batch) != 0) {
-            g_last_error = "the model failed to run";
-            return nullptr;
-        }
-        pos += n_tokens;
-        const llama_token id = llama_sampler_sample(llm->smpl, llm->ctx, -1);
-        if (llama_vocab_is_eog(llm->vocab, id)) break;
-        const int n = llama_token_to_piece(llm->vocab, id, piece, sizeof(piece), 0, true);
-        if (n > 0) out.append(piece, n);
-        generated++;
-        batch_set_tokens(llm->batch, &id, 1, pos);
-        n_tokens = 1;
-    }
-    trim_partial_utf8(out);
-
-    jbyteArray result = env->NewByteArray((jsize) out.size());
-    if (!result) { g_last_error = "out of memory"; return nullptr; }
-    env->SetByteArrayRegion(result, 0, (jsize) out.size(), reinterpret_cast<const jbyte *>(out.data()));
-    return result;
+// A prompt already in the model's format, for models whose format llama.cpp's template function
+// does not know (PLaMo's tags); the caller writes the special tokens into the text.
+JNIEXPORT jbyteArray JNICALL
+Java_com_llamacpp_LlmLib_completeRaw(JNIEnv *env, jobject, jlong ptr, jbyteArray prompt, jint maxTokens) {
+    auto *llm = reinterpret_cast<Llm *>(ptr);
+    if (!llm) { g_last_error = "no model"; return nullptr; }
+    return generate(env, llm, bytes_of(env, prompt), maxTokens);
 }
 
 } // extern "C"

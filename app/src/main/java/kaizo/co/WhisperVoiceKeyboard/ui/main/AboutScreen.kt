@@ -115,6 +115,11 @@ private val CREDITS = listOf(
         "https://github.com/ggml-org/llama.cpp", "llamacpp-mit.txt"
     ),
     Credit(
+        "PLaMo 3 Translate 2B and 0.8B (models you can add)", "Preferred Networks, Inc.", "PLaMo Community License",
+        "Not included in the app. Translators made for Japanese \u21c4 English, downloaded from Preferred Networks under their licence, free for personal use.",
+        "https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF"
+    ),
+    Credit(
         "Qwen3 4B Instruct (a model you can add)", "Alibaba Cloud, quantized by Unsloth", "Apache 2.0",
         "Not included in the app. The translator: it turns what a speech model heard into another language.",
         "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF"

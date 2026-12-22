@@ -51,8 +51,9 @@ class CatalogTest {
         assertEquals(ModelEngine.PARAKEET_CPP, CATALOG.first { it.id == "parakeet-ja" }.engine)
         assertEquals(ModelEngine.TRANSCRIBE_CPP, CATALOG.first { it.id == "granite-speech-2b" }.engine)
         assertEquals(ModelEngine.LLAMA_CPP, CATALOG.first { it.id == "qwen3-4b" }.engine)
-        // the translator is the only text model, and no text model poses as a speech model
-        assertEquals(listOf("qwen3-4b"), CATALOG.filter { it.translator }.map { it.id })
+        // the translators are the only text models, PLaMo first, and no text model poses as a speech model
+        assertEquals(listOf("plamo-3-translate-2b", "plamo-3-translate-0.8b", "qwen3-4b"), CATALOG.filter { it.translator }.map { it.id })
+        assertEquals(listOf("plamo-3-translate-2b"), CATALOG.filter { it.translator && it.recommended }.map { it.id })
         for (m in CATALOG) assertEquals(m.translator, m.engine == ModelEngine.LLAMA_CPP)
         assertEquals(listOf("ja"), CATALOG.first { it.id == "parakeet-ja" }.languages)
         assertEquals(ModelEngine.TRANSCRIBE_CPP, CATALOG.first { it.id == "canary-1b" }.engine)

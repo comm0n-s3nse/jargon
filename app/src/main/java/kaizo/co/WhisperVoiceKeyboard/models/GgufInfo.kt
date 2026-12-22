@@ -18,6 +18,7 @@ enum class ModelEngine { WHISPER_CPP, PARAKEET_CPP, TRANSCRIBE_CPP, LLAMA_CPP }
 val LLM_ARCHITECTURES = setOf(
     "llama", "qwen2", "qwen3", "qwen3moe", "gemma", "gemma2", "gemma3", "gemma3n", "phi3",
     "mistral", "granite", "granitemoe", "smollm3", "glm4", "deepseek2", "olmo2", "internlm2",
+    "plamo2", "plamo3", "hunyuan-dense", "lfm2", "lfm3",
 )
 
 /** The few things in a GGUF file's header that the app uses. */

@@ -18,6 +18,7 @@ import java.io.File
 
 const val ACTIVE_MODEL_KEY = "active_model"
 const val LANGUAGE_KEY = "language"
+const val TRANSLATOR_KEY = "translator_model" // the id of the text model that translates; unset: the catalog's pick
 const val TRANSLATE_KEY = "translate_to" // empty: just transcribe; a code: write in it; a pair: see TranslateSetting
 const val PAIR_EN_JA = "pair:en:ja" // "Write in" for two people talking: whichever is heard is written as the other
 const val RECENT_TRANSLATE_KEY = "recent_translate_to" // comma list, newest first
@@ -162,9 +163,21 @@ class ModelStore(private val context: Context) {
     fun list(): List<ModelEntry> =
         listAll().filter { catalogFor(it.fileName)?.hidden != true && it.engine != ModelEngine.LLAMA_CPP }
 
-    /** The installed translator (a text language model), the catalog's one first; null when there is none. */
-    fun translator(): ModelEntry? = listAll().filter { it.engine == ModelEngine.LLAMA_CPP }
-        .sortedBy { if (catalogFor(it.fileName)?.translator == true) 0 else 1 }.firstOrNull()
+    /** Every installed text language model, in the catalog's order of preference, then the rest by name. */
+    fun translators(): List<ModelEntry> = listAll().filter { it.engine == ModelEngine.LLAMA_CPP }
+        .sortedBy { e -> CATALOG.indexOfFirst { it.file == e.fileName }.let { if (it < 0) CATALOG.size else it } }
+
+    /**
+     * The translator to use: the one chosen in settings when it is still installed, else the catalog's
+     * recommended one, else the first installed; null when there is none.
+     */
+    fun translator(prefs: SharedPreferences? = null): ModelEntry? {
+        val all = translators()
+        val saved = prefs?.getString(TRANSLATOR_KEY, null)
+        return all.firstOrNull { it.id == saved }
+            ?: all.firstOrNull { catalogFor(it.fileName)?.recommended == true }
+            ?: all.firstOrNull()
+    }
 
     /** An installed file by name, hidden helpers included, or null. */
     fun installed(fileName: String): File? = File(dir, fileName).takeIf { it.isFile }

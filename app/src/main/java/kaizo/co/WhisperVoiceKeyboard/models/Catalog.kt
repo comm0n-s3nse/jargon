@@ -43,6 +43,10 @@ private const val GRANITE_RAM_MB = 3300
 // peak resident memory of the app process on a OnePlus 15 with only the translator loaded, after two
 // translations: 3.2 GB, less the app's own 0.3 GB (Q4_K_M, 1024-token context, 512 batch, 4 threads)
 private const val QWEN3_4B_RAM_MB = 2900
+// peak resident memory of llama.cpp's server on a ThinkPhone, 40 sentences, Q4_0, 1024-token context,
+// 4 threads: 1.93 GB for the 2B, 0.67 GB for the 0.8B (translator bake-off, 2026-12-22)
+private const val PLAMO_2B_RAM_MB = 1950
+private const val PLAMO_08B_RAM_MB = 700
 
 // RAM figures are peak resident memory measured on phones for a 7.5 s clip, rounded (see each model's
 // note in KAIBOARD.md); the
@@ -150,13 +154,47 @@ val CATALOG = listOf(
         engine = ModelEngine.TRANSCRIBE_CPP,
     ),
     CatalogModel(
+        id = "plamo-3-translate-2b", name = "PLaMo 3 Translate 2B", by = "Preferred Networks",
+        file = "plamo-3-translate-2b-Q4_0.gguf", ramMb = PLAMO_2B_RAM_MB,
+        summary = "Japanese \u21c4 English, the best here; about a second a sentence",
+        about = "A language model made for translating between Japanese and English, by Preferred " +
+            "Networks in Tokyo. In our test of 40 spoken travel sentences it got every one right, kept " +
+            "place names, allergies and prices exact, and wrote polite Japanese; a sentence took about a " +
+            "second on a 2022 phone. It is offered under the PLaMo Community License, free for personal " +
+            "use; the download is from Preferred Networks, not from us.",
+        credit = "PLaMo 3 Translate 2B by Preferred Networks, Inc., PLaMo Community License.",
+        url = "$HF/pfnet/plamo-3-translate-2b-GGUF/resolve/main/plamo-3-translate-2b-Q4_0.gguf",
+        sha256 = "429b7934c88332262b4cca9fd5de36eb02e00f42dcd08ceb511a23e7ee4abafb",
+        sizeBytes = 1_698_577_120,
+        note = "Needs a phone from about 2019 or newer, with 6 GB of memory or more.",
+        engine = ModelEngine.LLAMA_CPP,
+        translator = true,
+        recommended = true,
+    ),
+    CatalogModel(
+        id = "plamo-3-translate-0.8b", name = "PLaMo 3 Translate 0.8B", by = "Preferred Networks",
+        file = "plamo-3-translate-0.8b-Q4_0.gguf", ramMb = PLAMO_08B_RAM_MB,
+        summary = "Japanese \u21c4 English, light and quick; a third of a second a sentence",
+        about = "The small sister of PLaMo 3 Translate 2B, for phones with less room. In our test of 40 " +
+            "spoken travel sentences it got 39 right, one set of directions garbled, at a third of a " +
+            "second a sentence on a 2022 phone. Offered under the PLaMo Community License, free for " +
+            "personal use; the download is from Preferred Networks, not from us.",
+        credit = "PLaMo 3 Translate 0.8B by Preferred Networks, Inc., PLaMo Community License.",
+        url = "$HF/pfnet/plamo-3-translate-0.8b-GGUF/resolve/main/plamo-3-translate-0.8b-Q4_0.gguf",
+        sha256 = "33deed2822f799de4d15bb03bea1ac40efa7d663d9239ee54cc7f65f5ab92917",
+        sizeBytes = 547_543_232,
+        note = "Needs a phone from about 2019 or newer.",
+        engine = ModelEngine.LLAMA_CPP,
+        translator = true,
+    ),
+    CatalogModel(
         id = "qwen3-4b", name = "Qwen3 4B Instruct", by = "Alibaba Qwen",
         file = "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", ramMb = QWEN3_4B_RAM_MB,
-        summary = "Translates what the speech model heard",
-        about = "A small language model that translates text between languages, so any speech model " +
-            "here can write in another language: speak English, and Japanese is typed. On a 2025 phone " +
-            "a sentence took about four seconds. Tested between English and Japanese, where it kept place " +
-            "names, numbers and food words right. Needs a roomy phone.",
+        summary = "Any language pair; slower, and weaker in Japanese",
+        about = "A general small language model that translates between many languages, so any speech " +
+            "model here can write in another language. In our Japanese test it got about three sentences " +
+            "in four right and took five seconds each on a 2022 phone; PLaMo 3 Translate is the better " +
+            "choice for Japanese. Needs a roomy phone.",
         credit = "Qwen3-4B-Instruct-2507 by Alibaba Cloud, Apache 2.0, quantized by Unsloth.",
         url = "$HF/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
         sha256 = "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
