@@ -38,6 +38,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.outlined.SyncAlt
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -180,6 +181,18 @@ class VoiceKeyboardView(private val service: VoiceKeyboardInputMethodService) :
                     Row(modifier = Modifier
                         .padding(bottom = mmToDp(DEAD_SPACE_MM))
                         .onSizeChanged { stripSize = it }) {
+                        // the door to the Interpreter, and the sign that dictations are being translated
+                        if (service.pairSet) {
+                            InterpreterButton(
+                                onClick = service::openInterpreter,
+                                modifier = Modifier
+                                    .padding(padding)
+                                    .width(keyWidth)
+                                    .heightIn(min = buttonHeight),
+                                shape = shape,
+                                contentPadding = PaddingValues(horizontal = contentPad),
+                            )
+                        }
                         RecordButton(
                             enabled = service.canTranscribe,
                             isRecording = service.isRecording,
@@ -277,6 +290,17 @@ private fun BigText(text: String, shape: Shape, padding: Dp, onDismiss: () -> Un
             text, fontSize = 30.sp, lineHeight = 38.sp, maxLines = 5, overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
         )
+    }
+}
+
+// Twin arrows: "Write in" is a pair, so what is dictated comes out in the other language; a tap
+// opens the Interpreter screen, the only gesture it has.
+@Composable
+private fun InterpreterButton(
+    onClick: () -> Unit, modifier: Modifier, shape: Shape, contentPadding: PaddingValues,
+) {
+    Button(onClick = onClick, modifier = modifier, shape = shape, contentPadding = contentPadding) {
+        Icon(Icons.Outlined.SyncAlt, contentDescription = stringResource(R.string.interp_title))
     }
 }
 

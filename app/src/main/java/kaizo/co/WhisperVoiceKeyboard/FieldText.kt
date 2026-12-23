@@ -45,3 +45,36 @@ fun withoutClosingPunctuation(text: String): String {
     if (body.any { it in SENTENCE_ENDS }) return t
     return body
 }
+
+/** Only the first letter changes; "I", "I'm" and acronyms like "NASA" keep their capital. */
+fun matchFirstLetterCase(text: String, upper: Boolean): String {
+    val i = text.indexOfFirst { !it.isWhitespace() }
+    if (i < 0 || !text[i].isLetter()) return text
+    val c = text[i]
+    val changed = if (upper) {
+        c.uppercaseChar()
+    } else {
+        val next = text.getOrNull(i + 1)
+        val keep = next?.isUpperCase() == true || (c == 'I' && next?.isLetter() != true)
+        if (keep) c else c.lowercaseChar()
+    }
+    return text.substring(0, i) + changed + text.substring(i + 1)
+}
+
+/**
+ * The pieces of one recording as one text: a space between pieces (none around Japanese or Chinese),
+ * and a piece that continues a sentence loses the capital the model gave it.
+ */
+fun joinPieces(parts: List<String>): String {
+    val out = StringBuilder()
+    for (p in parts) {
+        if (p.isEmpty()) continue
+        if (out.isEmpty()) { out.append(p); continue }
+        val last = out.last()
+        val piece = if (last !in SENTENCE_ENDS && last != '\n') matchFirstLetterCase(p, upper = false) else p
+        // Japanese and Chinese pieces join with nothing between them
+        if (!isCjk(last) && !isCjk(p.first())) out.append(' ')
+        out.append(piece)
+    }
+    return out.toString()
+}

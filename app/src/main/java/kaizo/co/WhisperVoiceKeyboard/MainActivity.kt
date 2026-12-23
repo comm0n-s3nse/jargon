@@ -1,6 +1,10 @@
 package kaizo.co.WhisperVoiceKeyboard
 
+import android.content.Intent
 import android.os.Bundle
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -17,6 +21,18 @@ class MainActivity : ComponentActivity() {
             KaiboardTheme {
                 MainScreen(viewModel)
             }
+        }
+        // a long press on the launcher icon offers the Interpreter
+        try {
+            val shortcut = ShortcutInfoCompat.Builder(this, "interpreter")
+                .setShortLabel(getString(R.string.interp_title))
+                .setLongLabel(getString(R.string.interp_shortcut_long))
+                .setIcon(IconCompat.createWithResource(this, R.mipmap.ic_launcher))
+                .setIntent(Intent(this, InterpreterActivity::class.java).setAction(Intent.ACTION_VIEW))
+                .build()
+            ShortcutManagerCompat.pushDynamicShortcut(this, shortcut)
+        } catch (e: Exception) {
+            android.util.Log.w("MainActivity", e)
         }
     }
 }

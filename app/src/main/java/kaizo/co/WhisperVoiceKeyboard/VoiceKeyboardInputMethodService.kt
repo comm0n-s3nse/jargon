@@ -16,6 +16,7 @@ import kaizo.co.WhisperVoiceKeyboard.models.rememberTranslateTarget
 import kaizo.co.WhisperVoiceKeyboard.models.ACTIVE_MODEL_KEY
 import kaizo.co.WhisperVoiceKeyboard.engine.WhisperEngine
 import kaizo.co.WhisperVoiceKeyboard.engine.SpeechEngine
+import kaizo.co.WhisperVoiceKeyboard.engine.Engines
 import kaizo.co.WhisperVoiceKeyboard.models.PAIR_EN_JA
 import kaizo.co.WhisperVoiceKeyboard.translate.TranslateSetting
 import kaizo.co.WhisperVoiceKeyboard.translate.Translator
@@ -214,21 +215,24 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         super.onDestroy()
         // This runs on the main thread, so it must not wait: a transcription pass in progress can
         // hold the engine for seconds, and the system gives the main thread five before it calls
-        // the app unresponsive. Detach what needs freeing and let it finish on its own.
-        val leaving = engine
-        val leavingDetector = langId
-        langId = null
-        val leavingTranslator = translator
-        translator = null
-        translatorModel = null
-        if (leavingTranslator != null) CoroutineScope(Dispatchers.IO).launch { try { leavingTranslator.release() } catch (e: Exception) { Log.w(LOG_TAG, e) } }
-        val leavingSecond = secondEngine
-        secondEngine = null
-        secondModel = null
-        if (leavingSecond != null) CoroutineScope(Dispatchers.IO).launch { try { leavingSecond.release() } catch (e: Exception) { Log.w(LOG_TAG, e) } }
-        if (leavingDetector != null) scope.launch { try { leavingDetector.release() } catch (e: Exception) { Log.w(LOG_TAG, e) } }
+        // the app unresponsive. Detach what needs freeing and let it finish on its own. The models
+        // are shared with the Interpreter screen: while one is open they stay for it.
+        val leaving = if (Engines.interpreterOpen) null else engine
+        if (!Engines.interpreterOpen) {
+            val leavingDetector = langId
+            langId = null
+            val leavingTranslator = translator
+            translator = null
+            translatorModel = null
+            if (leavingTranslator != null) CoroutineScope(Dispatchers.IO).launch { try { leavingTranslator.release() } catch (e: Exception) { Log.w(LOG_TAG, e) } }
+            val leavingSecond = secondEngine
+            secondEngine = null
+            secondModel = null
+            if (leavingSecond != null) CoroutineScope(Dispatchers.IO).launch { try { leavingSecond.release() } catch (e: Exception) { Log.w(LOG_TAG, e) } }
+            if (leavingDetector != null) scope.launch { try { leavingDetector.release() } catch (e: Exception) { Log.w(LOG_TAG, e) } }
+            engine = null
+        }
         val wasRecording = isRecording
-        engine = null
         job.cancel()
         CoroutineScope(Dispatchers.IO).launch {
             if (wasRecording) recorder.stopRecording()
@@ -241,31 +245,50 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     private val savedStateRegistryCtrl = SavedStateRegistryController.create(this)
     override val savedStateRegistry: SavedStateRegistry = savedStateRegistryCtrl.savedStateRegistry
 
-    // copy whispercppdemo MainScreenViewModel implementation
-    private var engine: SpeechEngine? = null
-    private var loadedModel: ModelEntry? = null
+    // The loaded models live in [Engines], shared with the Interpreter screen; these properties keep
+    // the service's own logic as it was. (Originally from whispercppdemo's MainScreenViewModel.)
+    private var engine: SpeechEngine?
+        get() = Engines.speech
+        set(value) { Engines.speech = value }
+    private var loadedModel: ModelEntry?
+        get() = Engines.speechModel
+        set(value) { Engines.speechModel = value }
     private var recordedFile: File? = null
     // While a recording runs, finished pieces of it are transcribed in the background (see Chunker),
     // so stopping leaves only the last piece to do. One engine call at a time.
-    private var engineLock = Mutex() // replaced when a call never returns, so the next one is not stuck behind it
+    private var engineLock: Mutex // replaced when a call never returns, so the next one is not stuck behind it
+        get() = Engines.speechLock
+        set(value) { Engines.speechLock = value }
     // the language detector, loaded on first need and kept; and what it heard in this recording
-    private var langId: LangIdContext? = null
+    private var langId: LangIdContext?
+        get() = Engines.langId
+        set(value) { Engines.langId = value }
     private var detected: String? = null
     // what this recording found: speech in at least one piece; the system muting us for another app
     private var heardSpeech = false
     private var silenced = false
     // The translator, a text language model: loaded while "Write in" asks for a language and one is
     // installed, and let go when translation is off, so its memory is held only while it is wanted.
-    private var translator: LlmContext? = null
-    private var translatorModel: ModelEntry? = null
+    private var translator: LlmContext?
+        get() = Engines.translator
+        set(value) { Engines.translator = value }
+    private var translatorModel: ModelEntry?
+        get() = Engines.translatorModel
+        set(value) { Engines.translatorModel = value }
     private var translatorAvailable = false // one is installed, loaded or not
     // the last translation, large on the strip until tapped or the next dictation
     var bigText by mutableStateOf<String?>(null)
     // For a pair ("English \u21c4 Japanese") with a speech model that hears only one side: a second
     // model for the other side, from what is installed. The detector says which one each piece is for.
-    private var secondEngine: SpeechEngine? = null
-    private var secondModel: ModelEntry? = null
-    private var secondLock = Mutex()
+    private var secondEngine: SpeechEngine?
+        get() = Engines.second
+        set(value) { Engines.second = value }
+    private var secondModel: ModelEntry?
+        get() = Engines.secondModel
+        set(value) { Engines.secondModel = value }
+    private var secondLock: Mutex
+        get() = Engines.secondLock
+        set(value) { Engines.secondLock = value }
     private var chunker: Chunker? = null
     private val chunkTexts: MutableList<Deferred<String?>> = Collections.synchronizedList(mutableListOf())
     private var recorder: Recorder = Recorder()
@@ -274,6 +297,7 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     var isRecording by mutableStateOf(false)
     var micLevel by mutableStateOf(0f) // how loud the mic is right now, 0 to 1, for the level bars
     var enterHint by mutableStateOf(true) // the small gear on the enter key (Appearance)
+    var pairSet by mutableStateOf(false) // "Write in" is a language pair: the strip shows the Interpreter key
     private var prefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private set
     private var modelsPath: File? = null
@@ -453,8 +477,12 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     // Loads the selected model if it is not the one in memory, then tunes the thread count if
     // that has not been done for it. Cheap when there is nothing to do, so it runs each time
     // the keyboard opens and picks up changes made in settings.
-    private suspend fun prepare() {
+    private suspend fun prepare() = Engines.loadLock.withLock { prepareLocked() }
+
+    private suspend fun prepareLocked() {
         val prefs = sharedPref ?: return
+        pairSet = translateSetting() is TranslateSetting.Between
+        Log.d(LOG_TAG, "prepare: pair=$pairSet loaded=${loadedModel?.id} translator=${translatorModel?.id} busy=$busy")
         if (busy) return
         val store = ModelStore(application)
         val wanted = store.active(prefs)
@@ -477,7 +505,12 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         val pairSides = (translateSetting() as? TranslateSetting.Between)?.let { listOf(it.a, it.b) }
         val wantedSecond = pairSides?.let { secondEarsFor(wanted, it, store.list()) }
         val needsSecond = wantedSecond?.id != secondModel?.id
-        if (!needsLoad && !Threads.needsTuning(prefs, userKey, wanted.id) && !needsTranslator && !needsSecond) return
+        if (!needsLoad && !Threads.needsTuning(prefs, userKey, wanted.id) && !needsTranslator && !needsSecond) {
+            // nothing to do, which includes the models having been loaded by the Interpreter screen:
+            // the key must still come alive
+            canTranscribe = engine != null
+            return
+        }
         busy = true
         canTranscribe = false
         try {
@@ -1061,20 +1094,6 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     }
 
     // Each piece starts with a capital from the model; inside a sentence that is wrong.
-    private fun joinPieces(parts: List<String>): String {
-        val out = StringBuilder()
-        for (p in parts) {
-            if (p.isEmpty()) continue
-            if (out.isEmpty()) { out.append(p); continue }
-            val last = out.last()
-            val piece = if (last !in SENTENCE_ENDS && last != '\n') matchFirstLetterCase(p, upper = false) else p
-            // Japanese and Chinese pieces join with nothing between them
-            if (!isCjk(last) && !isCjk(p.first())) out.append(' ')
-            out.append(piece)
-        }
-        return out.toString()
-    }
-
     // The field would not take the text (its connection is gone, or it refused): the words are not
     // thrown away, they go on the clipboard, and the strip says so. Clipboard needs the main thread.
     private fun keepUndelivered(text: String) {
@@ -1269,6 +1288,11 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    /** The Interpreter screen, from the twin-arrow key: the same pair and models as the keyboard. */
+    fun openInterpreter() {
+        startActivity(Intent(this, InterpreterActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     fun enter() {
         val ic = currentInputConnection ?: return
         val info = currentInputEditorInfo
@@ -1324,21 +1348,6 @@ private fun skipsCapitalization(inputType: Int): Boolean =
 private fun startsSentence(before: String): Boolean {
     val t = before.trimEnd { it != '\n' && it.isWhitespace() }
     return t.isEmpty() || t.last() == '\n' || t.last() in SENTENCE_ENDS
-}
-
-// only the first letter changes; "I", "I'm" and acronyms like "NASA" keep their capital
-private fun matchFirstLetterCase(text: String, upper: Boolean): String {
-    val i = text.indexOfFirst { !it.isWhitespace() }
-    if (i < 0 || !text[i].isLetter()) return text
-    val c = text[i]
-    val changed = if (upper) {
-        c.uppercaseChar()
-    } else {
-        val next = text.getOrNull(i + 1)
-        val keep = next?.isUpperCase() == true || (c == 'I' && next?.isLetter() != true)
-        if (keep) c else c.lowercaseChar()
-    }
-    return text.substring(0, i) + changed + text.substring(i + 1)
 }
 
 private suspend fun Context.copyData(

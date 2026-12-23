@@ -68,6 +68,10 @@ import androidx.compose.ui.unit.sp
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import androidx.compose.material.icons.outlined.Translate
+import kaizo.co.WhisperVoiceKeyboard.InterpreterActivity
+import kaizo.co.WhisperVoiceKeyboard.engine.Engines
+import kaizo.co.WhisperVoiceKeyboard.models.pairLabel
 import kaizo.co.WhisperVoiceKeyboard.R
 
 @Composable
@@ -179,6 +183,11 @@ private fun MainScreen(
         LazyColumn(
             modifier = Modifier.padding(innerPadding)
         ) {
+            // The Interpreter leads the page when a language pair is in use
+            val pair = Engines.pair(sharedPref)
+            if (pair != null && ModelStore(appContext).translator(sharedPref) != null) {
+                item { InterpreterCard(pairLabel(pair.code)) { appContext.startActivity(Intent(appContext, InterpreterActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            }
             // Setup shows only what still needs doing, and disappears once all of it is done.
             // About then leads the page, followed by the system keyboard list.
             if (setup.anyMissing || showTutorial) item { SectionHeader(stringResource(R.string.setup_header)) }
@@ -580,6 +589,17 @@ private fun UpdateCheckItem(prefs: android.content.SharedPreferences) {
             }
         )
     }
+}
+
+@Composable
+private fun InterpreterCard(pair: String, onOpen: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.interp_title)) },
+        leadingContent = { Icon(Icons.Outlined.Translate, null) },
+        supportingContent = { Text(stringResource(R.string.interp_home_summary, pair)) },
+        trailingContent = { TextButton(onClick = onOpen) { Text(stringResource(R.string.interp_open)) } },
+        modifier = Modifier.clickable(onClick = onOpen)
+    )
 }
 
 @Composable

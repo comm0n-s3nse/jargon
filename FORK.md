@@ -203,6 +203,27 @@ it can sit next to the Play or F-Droid app.
 
 See `KAIBOARD.md` in the parent project for the plan these came from.
 
+- **The Interpreter** (1.3): a screen of its own for talking across a language pair, on the same
+  models and the same pair as the keyboard's "Write in". Tap the microphone, speak either language;
+  what was heard shows first, then the translation lands in large type with a flash at the edge.
+  Scrap throws the turn away; Fix opens the heard words for correction and translates them again;
+  a speaker button reads the translation with the phone's own voice for that language (Android's
+  text-to-speech, so the voice has to be installed). "Face to face" splits the screen, the far half
+  turned round for the person opposite, each half with its own microphone that says which language
+  to expect; the half that is listening glows at its edge with the voice, and a translation that
+  lands on a half is read out for it. Three doors: a twin-arrow key left of the keyboard's mic while
+  "Write in" is a pair (its only gesture is a tap, and it doubles as the sign that dictations are
+  being translated), a card at the top of the app's home, and a long-press launcher shortcut.
+  The loaded models moved out of the keyboard service into a process-wide `Engines` holder that
+  the screen and the service share, so whichever opens first loads and the other finds the models
+  there; the service's own logic is unchanged behind delegating properties, and it leaves the
+  models alone on teardown while the screen is up. The Interpreter needs one of the sets (a speech
+  model that hears both sides and a translator) and says so otherwise. Measured on the test
+  ThinkPhone with the Mid set, models cold: an 8 s Japanese clip heard in 1.3 s and translated in
+  0.4 s; a 4 s English clip heard in 0.44 s and translated in 0.3 s; 1.44 GB peak for the process.
+  Debug builds take a WAV in place of the microphone:
+  `am start -n <pkg>/kaizo.co.WhisperVoiceKeyboard.InterpreterActivity --es wav /path/clip.wav`.
+
 ## Building
 
 Submodules: `git submodule update --init whisper.cpp parakeet.cpp transcribe.cpp`, then

@@ -32,6 +32,14 @@
                 android:value="" />
         </activity>
 
+        <activity
+            android:name="kaizo.co.WhisperVoiceKeyboard.InterpreterActivity"
+            android:exported="true"
+            android:label="@string/interp_title"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Kaiboard" />
+
         <service
             android:name="kaizo.co.WhisperVoiceKeyboard.VoiceKeyboardInputMethodService"
             android:exported="true"
