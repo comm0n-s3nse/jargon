@@ -3,6 +3,11 @@ package kaizo.co.WhisperVoiceKeyboard
 import kaizo.co.WhisperVoiceKeyboard.models.CATALOG
 import kaizo.co.WhisperVoiceKeyboard.models.PAIR_EN_JA
 import kaizo.co.WhisperVoiceKeyboard.models.TIERS
+import kaizo.co.WhisperVoiceKeyboard.models.TierFit
+import kaizo.co.WhisperVoiceKeyboard.models.fitOn
+import kaizo.co.WhisperVoiceKeyboard.models.recommendedOn
+import kaizo.co.WhisperVoiceKeyboard.models.recommendedTier
+import kaizo.co.WhisperVoiceKeyboard.models.soldGb
 import kaizo.co.WhisperVoiceKeyboard.models.pairLabel
 import kaizo.co.WhisperVoiceKeyboard.models.parts
 import kaizo.co.WhisperVoiceKeyboard.models.tierFor
@@ -29,6 +34,48 @@ class TiersTest {
         assertEquals(1, TIERS.map { it.hearing }.distinct().size)
         assertEquals(listOf("plamo-3-translate-0.8b", "plamo-3-translate-2b"), TIERS.map { it.translator })
         assertEquals("English \u21c4 Japanese", pairLabel(PAIR_EN_JA))
+    }
+
+    @Test
+    fun aPhoneIsSteeredToTheSetThatSitsComfortablyOnIt() {
+        val mid = TIERS.first { it.id == "en-ja-mid" }
+        val high = TIERS.first { it.id == "en-ja-high" }
+        for (t in TIERS) assertTrue("${t.id} is comfortable only above its least", t.fineGb > t.minGb)
+        assertEquals(TierFit.TIGHT, mid.fitOn(4))
+        assertEquals(TierFit.SMALL, high.fitOn(4))
+        assertEquals(TierFit.FINE, mid.fitOn(6))
+        assertEquals(TierFit.SMALL, high.fitOn(6))
+        assertEquals(TierFit.FINE, mid.fitOn(8))
+        assertEquals(TierFit.TIGHT, high.fitOn(8)) // an 8 GB phone is steered to the lighter set
+        assertEquals(TierFit.FINE, high.fitOn(12))
+        assertEquals(TierFit.FINE, high.fitOn(16))
+        assertEquals("en-ja-mid", recommendedTier(PAIR_EN_JA, 4)?.id) // the lightest when none is comfortable
+        assertEquals("en-ja-mid", recommendedTier(PAIR_EN_JA, 6)?.id)
+        assertEquals("en-ja-mid", recommendedTier(PAIR_EN_JA, 8)?.id)
+        assertEquals("en-ja-high", recommendedTier(PAIR_EN_JA, 12)?.id)
+        assertEquals("en-ja-high", recommendedTier(PAIR_EN_JA, 16)?.id)
+        assertNull(recommendedTier("pair:en:pt", 16))
+        // a translator's "Recommended" badge follows the set the phone is steered to
+        val big = CATALOG.first { it.id == "plamo-3-translate-2b" }
+        val little = CATALOG.first { it.id == "plamo-3-translate-0.8b" }
+        assertTrue(big.recommended)
+        assertFalse(big.recommendedOn(8))
+        assertTrue(little.recommendedOn(8))
+        assertTrue(big.recommendedOn(12))
+        assertFalse(little.recommendedOn(12))
+        // a model outside the sets keeps the catalog's word
+        val canary = CATALOG.first { it.id == "canary-180m" }
+        assertEquals(canary.recommended, canary.recommendedOn(4))
+        assertEquals(canary.recommended, canary.recommendedOn(16))
+        // memory as sold from what Android reports: the kernel and modem keep a share first
+        assertEquals(8, soldGb(7_459_584L * 1024)) // the ThinkPhone, 8 GB
+        assertEquals(6, soldGb(5_700_000L * 1024))
+        assertEquals(12, soldGb(11_300_000L * 1024)) // 10.8 GiB reported: a 12 GB phone, not an 11 GB one
+        assertEquals(16, soldGb(15_200_000L * 1024))
+        assertEquals(4, soldGb(3_600_000L * 1024))
+        assertEquals(3, soldGb(2_900_000L * 1024))
+        assertEquals(8, soldGb(8L shl 30)) // exactly 8 GiB stays 8
+        assertEquals(47, soldGb(93L shl 29)) // 46.5 GiB, past the list: the next GiB
     }
 
     @Test

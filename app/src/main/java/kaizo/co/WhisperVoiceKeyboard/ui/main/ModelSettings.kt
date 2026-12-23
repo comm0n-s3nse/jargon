@@ -23,6 +23,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +47,11 @@ import kaizo.co.WhisperVoiceKeyboard.models.LANG_ID_FILE
 import kaizo.co.WhisperVoiceKeyboard.models.CatalogModel
 import kaizo.co.WhisperVoiceKeyboard.models.InterpreterTier
 import kaizo.co.WhisperVoiceKeyboard.models.TIERS
+import kaizo.co.WhisperVoiceKeyboard.models.TierFit
+import kaizo.co.WhisperVoiceKeyboard.models.fitOn
+import kaizo.co.WhisperVoiceKeyboard.models.phoneMemoryGb
+import kaizo.co.WhisperVoiceKeyboard.models.recommendedOn
+import kaizo.co.WhisperVoiceKeyboard.models.recommendedTier
 import kaizo.co.WhisperVoiceKeyboard.models.catalogById
 import kaizo.co.WhisperVoiceKeyboard.models.hearsAll
 import kaizo.co.WhisperVoiceKeyboard.models.pairLabel
@@ -82,6 +89,7 @@ private val FlushEnd = PaddingValues(start = 12.dp, top = 8.dp, end = 0.dp, bott
 @Composable
 fun ModelSettings() {
     val context = LocalContext.current
+    val phoneGb = remember { phoneMemoryGb(context) } // as sold: 8 for a phone that reports 7.1 GiB
     val prefs = remember {
         context.getSharedPreferences(
             context.getString(R.string.preference_file_key), Context.MODE_PRIVATE
@@ -278,7 +286,7 @@ fun ModelSettings() {
                     headlineContent = { Text(headline) },
                     supportingContent = {
                         Text(
-                            if (supported) (if (c.recommended) stringResource(R.string.model_recommended) + " · " else "") + "${ramLabel(c.ramMb)} · ${c.summary}"
+                            if (supported) (if (c.recommendedOn(phoneGb)) stringResource(R.string.model_recommended) + " · " else "") + "${ramLabel(c.ramMb)} · ${c.summary}"
                             else stringResource(R.string.model_unsupported)
                         )
                     },
@@ -308,7 +316,7 @@ fun ModelSettings() {
                             rowText[c.id] ?: when {
                                 !c.downloadable -> c.summary
                                 !supported -> stringResource(R.string.model_unsupported)
-                                else -> (if (c.recommended) stringResource(R.string.model_recommended) + " · " else "") + "${ramLabel(c.ramMb)} · ${c.summary}"
+                                else -> (if (c.recommendedOn(phoneGb)) stringResource(R.string.model_recommended) + " · " else "") + "${ramLabel(c.ramMb)} · ${c.summary}"
                             }
                         )
                     },
@@ -476,10 +484,27 @@ fun ModelSettings() {
             val missing = parts.filter { installed[it.file] == null }
             val supported = CpuFeatures.supportsGguf()
             val progress = parts.firstNotNullOfOrNull { p -> rowText[p.id]?.let { "${p.name}: $it" } }
+            // how it sits on this phone: the set steered to says so, a tight or too-big one warns
+            val fit = t.fitOn(phoneGb)
+            val recommended = fit == TierFit.FINE && recommendedTier(t.pair, phoneGb)?.id == t.id
             ListItem(
                 headlineContent = { Text(t.name) },
                 supportingContent = {
-                    Text(progress ?: if (supported) "${ramLabel(t.ramMb)} · ${t.summary}" else stringResource(R.string.model_unsupported))
+                    Column {
+                        Text(
+                            progress ?: when {
+                                !supported -> stringResource(R.string.model_unsupported)
+                                recommended -> "${stringResource(R.string.tier_recommended)} · ${ramLabel(t.ramMb)} · ${t.summary}"
+                                else -> "${ramLabel(t.ramMb)} · ${t.summary}"
+                            }
+                        )
+                        if (supported && progress == null && fit != TierFit.FINE) {
+                            Text(
+                                stringResource(if (fit == TierFit.TIGHT) R.string.tier_tight else R.string.tier_small, phoneGb),
+                                color = if (fit == TierFit.SMALL) MaterialTheme.colorScheme.error else Color.Unspecified
+                            )
+                        }
+                    }
                 },
                 leadingContent = {
                     if (missing.isEmpty()) RadioButton(selected = currentTier?.id == t.id, onClick = null)
@@ -617,6 +642,13 @@ fun ModelSettings() {
                         modifier = Modifier.padding(top = 12.dp)
                     )
                     t.note?.let { Text(it, modifier = Modifier.padding(top = 4.dp)) }
+                    when (t.fitOn(phoneGb)) {
+                        TierFit.TIGHT -> Text(stringResource(R.string.tier_tight_long, phoneGb), modifier = Modifier.padding(top = 4.dp))
+                        TierFit.SMALL -> Text(stringResource(R.string.tier_small_long, phoneGb), modifier = Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.error)
+                        TierFit.FINE -> if (recommendedTier(t.pair, phoneGb)?.id == t.id) {
+                            Text(stringResource(R.string.tier_recommended_long, phoneGb), modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
                     if (missing.size == 1) {
                         Text(stringResource(R.string.tier_have_one, (parts - missing.toSet()).first().name), modifier = Modifier.padding(top = 4.dp))
                     }

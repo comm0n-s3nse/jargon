@@ -15,6 +15,8 @@ data class InterpreterTier(
     val hearing: String, // the catalog id of the speech model
     val translator: String, // the catalog id of the text model
     val ramMb: Int, // both loaded, while hearing and translating
+    val minGb: Int, // the phone's memory as sold, at the least; below it the set is not offered as a fit
+    val fineGb: Int, // the phone's memory at which the set runs beside other apps without worry
     val summary: String, // one line under the name
     val about: String, // what the set is like to use: how right, how quick, for which phone
     val note: String? = null,
@@ -26,34 +28,85 @@ data class InterpreterTier(
 private const val EN_JA_MID_RAM_MB = 1450
 private const val EN_JA_HIGH_RAM_MB = 2600
 
+// How much memory a phone should have for each set, as sold (6 GB, 8 GB, 12 GB). A judgment from the
+// peaks above and from daily use, not a measurement: the 2.6 GB set survived a test on an 8 GB phone
+// beside its usual apps, but Will found it too heavy for everyday use there (2026-12-23), so an 8 GB
+// phone is steered to the lighter set and the heavier one is for 12 GB and up.
+private const val EN_JA_MID_MIN_GB = 4
+private const val EN_JA_MID_FINE_GB = 6
+private const val EN_JA_HIGH_MIN_GB = 8
+private const val EN_JA_HIGH_FINE_GB = 12
+
 // The PLaMo figures are from the translator bake-off of 2026-12-22 (kaiboard-out/bench/translator-bakeoff-2026-12-22):
 // 40 spoken travel sentences, hand-scored, timed on a ThinkPhone (2022) at 4 threads.
 val TIERS = listOf(
     InterpreterTier(
         id = "en-ja-mid", pair = PAIR_EN_JA, name = "Mid quality",
         hearing = "cohere-transcribe-nano", translator = "plamo-3-translate-0.8b",
-        ramMb = EN_JA_MID_RAM_MB,
+        ramMb = EN_JA_MID_RAM_MB, minGb = EN_JA_MID_MIN_GB, fineGb = EN_JA_MID_FINE_GB,
         summary = "PLaMo 0.8B translates: quick and light, with the odd slip",
         about = "The lighter set. PLaMo 3 Translate 0.8B got 39 of 40 spoken travel sentences right in our " +
             "test (one set of directions came out garbled) and took 0.4 s a sentence on a 2022 phone, " +
             "after 0.8 s to hear it, so the translation is on screen about a second after you stop. The " +
-            "one for a phone with 6 GB of memory or less, or when speed matters most.",
+            "one for a phone with 8 GB of memory or less, or when speed matters most.",
         note = "Needs a phone from about 2019 or newer.",
     ),
     InterpreterTier(
         id = "en-ja-high", pair = PAIR_EN_JA, name = "High quality",
         hearing = "cohere-transcribe-nano", translator = "plamo-3-translate-2b",
-        ramMb = EN_JA_HIGH_RAM_MB,
+        ramMb = EN_JA_HIGH_RAM_MB, minGb = EN_JA_HIGH_MIN_GB, fineGb = EN_JA_HIGH_FINE_GB,
         summary = "PLaMo 2B translates: every test sentence right; needs a roomy phone",
         about = "The better set. PLaMo 3 Translate 2B got all 40 spoken travel sentences right in our test, " +
             "kept place names, allergies and prices exact, and writes polite Japanese; it took 1.1 to 1.4 s " +
-            "a sentence on a 2022 phone, after 0.8 s to hear it. It needs room: on an 8 GB phone it ran " +
-            "beside the usual apps in our test, and a phone with less memory may close it.",
-        note = "Needs a phone from about 2019 or newer, with 8 GB of memory or more.",
+            "a sentence on a 2022 phone, after 0.8 s to hear it. It needs room: best with 12 GB of memory " +
+            "or more. On an 8 GB phone it ran beside the usual apps in our test, but it is tight there in " +
+            "daily use, and a phone with less memory will close it.",
+        note = "Needs a phone from about 2019 or newer, with 12 GB of memory to be comfortable; 8 GB is tight.",
     ),
 )
 
 fun tierById(id: String): InterpreterTier? = TIERS.firstOrNull { it.id == id }
+
+/** How a set sits on a phone with [phoneGb] of memory as sold: comfortably, tightly, or not at all. */
+enum class TierFit { FINE, TIGHT, SMALL }
+
+fun InterpreterTier.fitOn(phoneGb: Int): TierFit = when {
+    phoneGb >= fineGb -> TierFit.FINE
+    phoneGb >= minGb -> TierFit.TIGHT
+    else -> TierFit.SMALL
+}
+
+/**
+ * The set to steer a phone with [phoneGb] of memory to: the best one that sits comfortably on it,
+ * or the lightest one when none does. Null for a pair with no tiers.
+ */
+fun recommendedTier(pair: String, phoneGb: Int): InterpreterTier? {
+    val tiers = TIERS.filter { it.pair == pair }
+    return tiers.filter { it.fitOn(phoneGb) == TierFit.FINE }.maxByOrNull { it.ramMb } ?: tiers.minByOrNull { it.ramMb }
+}
+
+/**
+ * Whether a model is the one to recommend on a phone with [phoneGb] of memory: a translator that
+ * belongs to sets follows the set the phone is steered to, so the badge never contradicts the set
+ * rows; any other model keeps the catalog's word.
+ */
+fun CatalogModel.recommendedOn(phoneGb: Int): Boolean {
+    val sets = TIERS.filter { it.translator == id }
+    return if (sets.isEmpty()) recommended else sets.map { it.pair }.distinct().any { recommendedTier(it, phoneGb)?.translator == id }
+}
+
+// the sizes phones are sold in
+private val SOLD_GB = listOf(1, 2, 3, 4, 6, 8, 12, 16, 24, 32)
+
+/**
+ * A phone's memory as it is sold, in GB, from what Android reports: the kernel, the modem and the
+ * graphics keep a share before Android counts, so an 8 GB phone reports about 7.1 GiB and a 12 GB
+ * one about 10.8. The next sold size up is the one on the box.
+ */
+fun soldGb(totalBytes: Long): Int {
+    val gib = totalBytes / (1L shl 30).toDouble()
+    return SOLD_GB.firstOrNull { it >= gib } ?: kotlin.math.ceil(gib).toInt()
+}
 
 /** A catalog entry by its id; the tiers only name entries that exist, which a test checks. */
 fun catalogById(id: String): CatalogModel = CATALOG.first { it.id == id }

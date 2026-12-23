@@ -178,8 +178,13 @@ it can sit next to the Play or F-Droid app.
   one-language models. Measured on the ThinkPhone (8 GB) with its usual apps in the background: the
   Mid set peaks at 1.46 GB and answers about 1.2 s after the stop, the High set at 2.6 GB and about
   2.2 s. Parakeet Japanese with PLaMo 2B, by contrast, was killed by the low-memory killer twice at
-  about 2.4 GB resident plus swap, which is why the pair rests on one small model. Other pairs will get
-  their own sets.
+  about 2.4 GB resident plus swap, which is why the pair rests on one small model. The rows steer by the
+  phone's memory as sold (read once from `ActivityManager`): the best set that sits comfortably is marked
+  "Recommended for this phone", a set on a phone with less than its comfortable figure warns that it is
+  tight, and one below its least says it is not for this phone. The figures (Mid 4/6 GB, High 8/12 GB)
+  are a judgment from the measured peaks and daily use on an 8 GB phone, where the High set ran but was
+  too heavy beside other apps. A translator's "Recommended" badge follows the same steer, so the two
+  lists never disagree. Other pairs will get their own sets.
 - **A dictation that types nothing says why** (1.2.1): nothing heard, nothing recognized, another app
   has the microphone (Android's own silencing report), the microphone would not open or cut out, the
   model stopped answering (dropped and reloaded after 90 s), or the field refused the text (then it is

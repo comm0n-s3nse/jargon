@@ -96,6 +96,12 @@
     <string name="tier_how">1. %1$s listens. It hears both languages and works out which one is being spoken, so nobody has to pick a side.\n\n2. %2$s writes what was said in the other language.\n\nBoth run on the phone; nothing you say is sent anywhere.</string>
     <string name="tier_facts">Downloads: %1$s. Needs about %2$s of memory while both run.</string>
     <string name="tier_have_one">You already have %1$s, so only the other one is downloaded.</string>
+    <string name="tier_recommended">Recommended for this phone</string>
+    <string name="tier_recommended_long">Recommended for this phone: with %1$d GB of memory it has room for both models beside your other apps.</string>
+    <string name="tier_tight">Tight on this phone\'s %1$d GB: the lighter set is the safer pick.</string>
+    <string name="tier_tight_long">This phone has %1$d GB of memory. Both models fit, but with other apps open the system may close the keyboard in the middle of a sentence, and it then takes a few seconds to come back. The lighter set is the safer pick for everyday use.</string>
+    <string name="tier_small">Not for this phone\'s %1$d GB: pick a lighter set.</string>
+    <string name="tier_small_long">This phone has %1$d GB of memory, too little for both of these models at once. Pick a lighter set.</string>
     <string name="net_body_files">Downloading a speech model is the only thing this app ever uses the internet for. It will fetch %1$s from %2$s. Nothing you say is ever sent anywhere.</string>
     <string name="language_pair_model_decides">%1$s or %2$s: the model tells which is spoken</string>
     <string name="translator_loading">Loading translator…</string>
