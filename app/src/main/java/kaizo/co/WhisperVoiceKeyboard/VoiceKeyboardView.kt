@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.automirrored.outlined.Redo
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Canvas
 import kotlin.math.abs
@@ -24,6 +25,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import android.annotation.SuppressLint
 import android.os.SystemClock
+import android.util.Log
+import android.view.MotionEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.runtime.withFrameNanos
@@ -92,6 +95,8 @@ import kotlin.math.max
 
 // a press shorter than this is a tap, longer is a hold (word-delete, press-to-talk)
 private const val HOLD_GATE_MS = 240L
+private const val GESTURE_TAG = "Gesture" // trace the mic and enter gestures: adb shell setprop log.tag.Gesture DEBUG; adb logcat -s Gesture
+private fun tracing() = Log.isLoggable(GESTURE_TAG, Log.DEBUG)
 private const val DOUBLE_TAP_MS = 320L // a second tap within this opens the agent popup instead
 // the "live" key: how fast it fills when a hold arms or a tap-recording starts, and empties after
 private const val FILL_IN_MS = 120
@@ -103,6 +108,12 @@ private const val ROLL_DP = 28 // how far an icon travels when one rolls out and
 // rescales dp, which shrank the keyboard and pushed it against the system nav buttons.
 private const val BUTTON_HEIGHT_MM = 6.5f
 private const val DEAD_SPACE_MM = 2.7f
+// Clear space above the strip, part of the keyboard window but not of what apps see or can tap (the
+// service's onComputeInsets hands it back). It exists for the upward drags: the system clamps a touch to
+// the keyboard window's own bounds, so with a window exactly the strip's height a finger that slid up off
+// a key froze at the top edge after 36 px, and the hold-cancel (10 mm) and the enter flick (8 mm) could
+// never arm (a Motorola on Android 14, traced 2026-12-23; the system's SoftInputWindow clamps).
+private const val HEADROOM_MM = 15f
 private const val UNDO_DRAG_MM = 11f
 private const val UNDO_DRAG_MAX_MM = 22f
 private const val CANCEL_DRAG_MM = 10f
@@ -133,7 +144,13 @@ private fun mmToDp(mm: Float): Dp = with(LocalDensity.current) { mmToPx(mm).toDp
 @SuppressLint("ViewConstructor")
 class VoiceKeyboardView(private val service: VoiceKeyboardInputMethodService) :
     AbstractComposeView(service) {
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (tracing()) Log.d(GESTURE_TAG, "view: ${MotionEvent.actionToString(ev.actionMasked)} x=${ev.x.toInt()} y=${ev.y.toInt()} rawY=${ev.rawY.toInt()} h=$height")
+        return super.dispatchTouchEvent(ev)
+    }
     private val padding = 2.dp
+    /** The clear space above the strip, in px: what [HEADROOM_MM] comes to on this screen. */
+    val headroomPx: Int get() = (HEADROOM_MM / 25.4f * resources.displayMetrics.ydpi + 0.5f).toInt()
     private val minSize = 12.dp
     private val contentPad = 12.dp
     private val shape = RoundedCornerShape(size = 8.dp)
@@ -155,6 +172,8 @@ class VoiceKeyboardView(private val service: VoiceKeyboardInputMethodService) :
             var stripSize by remember { mutableStateOf(IntSize.Zero) }
             val density = LocalDensity.current
             Column {
+                // the clear headroom: see HEADROOM_MM; transparent, and not touchable (onComputeInsets)
+                Spacer(Modifier.height(mmToDp(HEADROOM_MM)))
                 // the last translation, large: a tap puts it away, the next dictation replaces it
                 service.bigText?.let { text -> BigText(text, shape, padding) { service.bigText = null } }
                 Box {
@@ -419,7 +438,12 @@ private fun EnterButton(
                     var lastY = down.position.y
                     while (true) {
                         val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null) {
+                            if (tracing()) Log.d(GESTURE_TAG, "enter: pointer ${down.id} gone, changes=${event.changes.map { it.id.value to it.position }}")
+                            break
+                        }
+                        if (tracing()) Log.d(GESTURE_TAG, "enter: y=${change.position.y.toInt()} dy=${(change.position.y - down.position.y).toInt()} pressed=${change.pressed} consumed=${change.isConsumed} moved=$moved held=$held dragY=${dragY.toInt()} slop=${slop.toInt()} need=${switchDistancePx.toInt()}")
                         if (held) {
                             change.consume()
                         } else {
@@ -437,6 +461,7 @@ private fun EnterButton(
                         if (!change.pressed) break
                     }
                     hold.cancel()
+                    if (tracing()) Log.d(GESTURE_TAG, "enter: up held=$held moved=$moved armed=$armed dragY=${dragY.toInt()}")
                     when {
                         held -> {}
                         moved -> if (armed) {
@@ -655,8 +680,13 @@ private fun RecordButton(
                     var dragUp = 0f
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null) {
+                            if (tracing()) Log.d(GESTURE_TAG, "mic: pointer ${down.id} gone, changes=${event.changes.map { it.id.value to it.position }}")
+                            break
+                        }
                         dragUp = (down.position.y - change.position.y).coerceAtLeast(0f)
+                        if (tracing()) Log.d(GESTURE_TAG, "mic: y=${change.position.y.toInt()} dragUp=${dragUp.toInt()} pressed=${change.pressed} consumed=${change.isConsumed} startedOnPress=$startedOnPress need=${cancelDistancePx.toInt()}")
                         val dragLeft = (down.position.x - change.position.x).coerceAtLeast(0f)
                         if (menu == null && startedOnPress && dragLeft >= languageDistancePx && dragLeft > dragUp) {
                             val items = quickLanguages()
@@ -701,6 +731,7 @@ private fun RecordButton(
                         return@awaitEachGesture
                     }
                     val held = SystemClock.uptimeMillis() - pressedAt >= HOLD_GATE_MS
+                    if (tracing()) Log.d(GESTURE_TAG, "mic: up held=$held startedOnPress=$startedOnPress dragUp=${dragUp.toInt()} need=${cancelDistancePx.toInt()}")
                     when {
                         startedOnPress && dragUp >= cancelDistancePx -> {
                             Tutorial.saw(Tutorial.Event.HOLD_CANCEL)

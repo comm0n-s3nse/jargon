@@ -149,11 +149,35 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         }
     }
 
+    private var keyboardView: VoiceKeyboardView? = null
+
+    /**
+     * The window is taller than the strip by its clear headroom (see HEADROOM_MM in the view), so that a
+     * finger sliding up off a key keeps reporting its position instead of being clamped at the window's
+     * edge. Apps are told the keyboard is only the strip, and only the strip takes taps; a drag that began
+     * on a key goes on being delivered to this window wherever it goes.
+     */
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        val v = keyboardView ?: return
+        if (v.height == 0) return
+        val top = v.headroomPx.coerceAtMost(v.height)
+        outInsets.contentTopInsets += top
+        outInsets.visibleTopInsets += top
+        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+        outInsets.touchableRegion.set(0, top, v.width, v.height)
+    }
+
     override fun onCreateInputView(): View {
         val view = VoiceKeyboardView(this)
-        window!!.window!!.decorView.let { decorView ->
-            decorView.setViewTreeLifecycleOwner(this)
-            decorView.setViewTreeSavedStateRegistryOwner(this)
+        keyboardView = view
+        window!!.window!!.let { w ->
+            // The keys float over the app, so the window itself paints nothing. Left to the system theme,
+            // some Android builds (a Motorola Android 14, 2026-12-23) fill the keyboard window with a grey
+            // that shows as a band around the keys; others leave it clear.
+            w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            w.decorView.setViewTreeLifecycleOwner(this)
+            w.decorView.setViewTreeSavedStateRegistryOwner(this)
         }
         return view
     }

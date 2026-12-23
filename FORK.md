@@ -27,6 +27,15 @@ it can sit next to the Play or F-Droid app.
   copied the whole list on every read. It now uses a growable `ShortArray` and hands the
   transcription callback a copy at most four times a second.
 
+- **Upward drags on the keys never armed on some phones** (1.3): the system clamps a touch to the keyboard
+  window's own bounds, so with a window exactly the strip's height a finger that slid up off the mic or
+  enter key froze at the top edge after a few pixels, and hold-cancel and the enter flick did nothing
+  (traced on a Motorola on Android 14; other phones gave the window more room). The window now carries
+  clear, untouchable headroom above the strip, handed back to apps in `onComputeInsets`, so the drags
+  are tracked. The same build makes the window background explicitly transparent: that Android painted
+  it grey by default, a band around the keys. Debug trace of the two gestures:
+  `adb shell setprop log.tag.Gesture DEBUG; adb logcat -s Gesture`.
+
 ## Behavior changes
 
 - **Text appears only after the checkmark.** The live preview (composing text on partial audio)

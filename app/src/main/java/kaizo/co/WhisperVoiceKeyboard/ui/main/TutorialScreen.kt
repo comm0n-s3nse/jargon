@@ -1,6 +1,9 @@
 package kaizo.co.WhisperVoiceKeyboard.ui.main
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.drawable.ColorDrawable
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.background
@@ -20,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +36,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,6 +55,18 @@ const val TUTORIAL_DONE_KEY = "tutorial_done"
  */
 @Composable
 fun TutorialScreen(onDone: () -> Unit, onLeave: () -> Unit) {
+    // The keyboard floats over this screen with gaps between and below its keys, and once the screen has
+    // shrunk to sit above it, what shows through the gaps is the activity's window background: on the stock
+    // Material theme a grey (#303030) band under the keys. Black, like the screen, while the tutorial is up.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        var ctx = view.context
+        while (ctx is ContextWrapper && ctx !is Activity) ctx = ctx.baseContext
+        val window = (ctx as? Activity)?.window
+        val before = window?.decorView?.background
+        window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
+        onDispose { window?.setBackgroundDrawable(before) }
+    }
     val context = LocalContext.current
     val step = Tutorial.step
     val focus = remember { FocusRequester() }
