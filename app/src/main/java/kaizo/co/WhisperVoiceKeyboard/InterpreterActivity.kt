@@ -38,7 +38,6 @@ class InterpreterActivity : ComponentActivity() {
             KaiboardTheme {
                 InterpreterScreen(
                     s,
-                    onBack = { finish() },
                     onSettings = { startActivity(Intent(this, MainActivity::class.java)) },
                 )
             }

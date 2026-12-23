@@ -17,7 +17,16 @@ import kaizo.co.WhisperVoiceKeyboard.audio.trimSilence
 import kaizo.co.WhisperVoiceKeyboard.engine.Engines
 import kaizo.co.WhisperVoiceKeyboard.joinPieces
 import kaizo.co.WhisperVoiceKeyboard.media.decodeWaveFile
+import kaizo.co.WhisperVoiceKeyboard.models.ACTIVE_MODEL_KEY
+import kaizo.co.WhisperVoiceKeyboard.models.InterpreterTier
 import kaizo.co.WhisperVoiceKeyboard.models.LANGUAGE_KEY
+import kaizo.co.WhisperVoiceKeyboard.models.ModelStore
+import kaizo.co.WhisperVoiceKeyboard.models.TIERS
+import kaizo.co.WhisperVoiceKeyboard.models.TRANSLATE_KEY
+import kaizo.co.WhisperVoiceKeyboard.models.TRANSLATOR_KEY
+import kaizo.co.WhisperVoiceKeyboard.models.catalogById
+import kaizo.co.WhisperVoiceKeyboard.models.parts
+import kaizo.co.WhisperVoiceKeyboard.models.tierFor
 import kaizo.co.WhisperVoiceKeyboard.models.languageName
 import kaizo.co.WhisperVoiceKeyboard.recorder.Recorder
 import kaizo.co.WhisperVoiceKeyboard.translate.TranslateSetting
@@ -55,10 +64,11 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
     data class Turn(val heard: String, val heardLang: String?, val translation: String?, val target: String?, val id: Int)
 
     private val prefs = app.getSharedPreferences(app.getString(R.string.preference_file_key), Context.MODE_PRIVATE)
-    val pair: TranslateSetting.Between? = Engines.pair(prefs)
+    /** The pair in use, re-read whenever the set changes. */
+    var pair by mutableStateOf(Engines.pair(prefs)); private set
     /** The language the phone's owner speaks: "I speak" when it is a side of the pair, else the first side. */
-    val mySide: String = pair?.let { p -> prefs.getString(LANGUAGE_KEY, p.a)?.takeIf { it == p.a || it == p.b } ?: p.a } ?: "en"
-    val theirSide: String = pair?.let { if (mySide == it.a) it.b else it.a } ?: "ja"
+    val mySide: String get() = pair?.let { p -> prefs.getString(LANGUAGE_KEY, p.a)?.takeIf { it == p.a || it == p.b } ?: p.a } ?: "en"
+    val theirSide: String get() = pair?.let { if (mySide == it.a) it.b else it.a } ?: "ja"
 
     var ready by mutableStateOf(false); private set
     var status by mutableStateOf<String?>(null); private set
@@ -94,6 +104,7 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             problem = null
             ready = false
+            pair = Engines.pair(prefs)
             val why = Engines.loadSet(getApplication(), prefs) { status = it }
             status = null
             problem = why
@@ -102,6 +113,31 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearNotice() { notice = null }
+
+    fun say(text: String) { notice = text }
+
+    /** The sets whose two models are both installed, for the chooser on the title. */
+    fun installedSets(): List<InterpreterTier> {
+        val files = ModelStore(getApplication()).listAll().map { it.fileName }.toSet() // speech models and translators both
+        return TIERS.filter { t -> t.parts.all { it.file in files } }
+    }
+
+    /** The set the current choices amount to, if they amount to one. */
+    fun currentSet(): InterpreterTier? {
+        val store = ModelStore(getApplication())
+        return tierFor(store.active(prefs)?.fileName, store.translator(prefs)?.fileName, prefs.getString(TRANSLATE_KEY, ""))
+    }
+
+    /** Switches to [tier]: the same three settings the keyboard's Settings page writes, then the models follow. */
+    fun useSet(tier: InterpreterTier) {
+        val list = ModelStore(getApplication()).listAll()
+        val ears = list.firstOrNull { it.fileName == catalogById(tier.hearing).file } ?: return
+        val words = list.firstOrNull { it.fileName == catalogById(tier.translator).file } ?: return
+        prefs.edit().putString(ACTIVE_MODEL_KEY, ears.id).putString(TRANSLATOR_KEY, words.id).putString(TRANSLATE_KEY, tier.pair).apply()
+        turn = null
+        detected = null
+        load()
+    }
 
     fun noMic() { notice = getApplication<Application>().getString(R.string.interp_mic_needed) }
 

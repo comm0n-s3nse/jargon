@@ -213,7 +213,10 @@ See `KAIBOARD.md` in the parent project for the plan these came from.
   to expect; the half that is listening glows at its edge with the voice, and a translation that
   lands on a half is read out for it. Three doors: a twin-arrow key left of the keyboard's mic while
   "Write in" is a pair (its only gesture is a tap, and it doubles as the sign that dictations are
-  being translated), a card at the top of the app's home, and a long-press launcher shortcut.
+  being translated), a card at the top of the app's home, and a long-press launcher shortcut. The
+  corner of the screen opens Jargon's settings (the system's back leaves); the title is the pair in
+  use and a tap or hold on it offers the other installed sets, switching the same three settings the
+  Settings page writes; a held text, heard or translated, goes to the clipboard.
   The loaded models moved out of the keyboard service into a process-wide `Engines` holder that
   the screen and the service share, so whichever opens first loads and the other finds the models
   there; the service's own logic is unchanged behind delegating properties, and it leaves the

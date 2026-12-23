@@ -128,6 +128,11 @@
     <string name="interp_no_voice">No %1$s voice is installed on this phone. Voices live in the phone\'s settings under Text-to-speech.</string>
     <string name="interp_open_settings">Open Jargon settings</string>
     <string name="interp_try_again">Try again</string>
+    <string name="interp_copied">Copied</string>
+    <string name="interp_sets_title">Which set</string>
+    <string name="interp_sets_more">More in Settings</string>
+    <string name="interp_settings_cd">Jargon settings</string>
+    <string name="interp_hold_to_copy">Hold a text to copy it</string>
     <string name="interp_mic_needed">The Interpreter needs the microphone. Allow it in the phone\'s settings for Jargon.</string>
     <string name="language_pair_model_decides">%1$s or %2$s: the model tells which is spoken</string>
     <string name="translator_loading">Loading translator…</string>
