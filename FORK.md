@@ -78,7 +78,7 @@ it can sit next to the Play or F-Droid app.
   download runs in Android's download manager and is checked against a SHA-256 pinned in the app
   (`models/Catalog.kt`) before it is used. This is the app's only use of the network, adds the
   `INTERNET` permission, and happens only after that tap.
-- **A third engine: transcribe.cpp** (MIT, pinned at v0.4.0), in a `:transcribe` module. It runs
+- **A third engine: transcribe.cpp** (MIT, pinned at v0.6.0 since 1.3; v0.4.0 before), in a `:transcribe` module. It runs
   the model families that neither whisper.cpp nor parakeet.cpp can, starting with **Canary**, which
   also translates speech into other languages. A "Translate to" setting appears when the active
   model can. **Which engine runs a model** is decided from the file: a `.bin` is whisper.cpp's; a
@@ -147,9 +147,39 @@ it can sit next to the Play or F-Droid app.
   other side is loaded beside it, and the language detector sends each piece to the right one, sure
   after a second of speech. Parakeet Japanese plus Whisper Tiny hear a sentence in under a second
   with 1.2 GB between them, against Granite's 3 s and 3.3 GB; the translation still takes about 4 s.
-- **Granite Speech 4.1 2B** (1.3) in the catalog: IBM's model hears English, Japanese and four European
-  languages and tells them apart itself, the ears for a two-language conversation. 3.3 GB of memory,
-  3 to 4 s a sentence on a OnePlus 15; FLEURS Japanese CER 6.30%.
+- **PLaMo 3 Translate** (1.3) as the translator for Japanese: Preferred Networks' models made for
+  Japanese \u21c4 English, in two sizes, 2B (1.7 GB) and 0.8B (548 MB). In a 40-sentence spoken travel
+  test on a ThinkPhone (2022) the 2B got every sentence right at 1.0 s each and 1.93 GB; the 0.8B 39 of
+  40 at 0.33 s and 0.67 GB; Qwen3 4B, the general model, about 31 at 5.2 s
+  (`kaiboard-out/bench/translator-bakeoff-2026-12-22/`). The app writes PLaMo's own tagged prompt
+  (llama.cpp's template function does not know it), asks for the polite form in Japanese and strips the
+  tags from the reply. The files are downloaded from Preferred Networks under the PLaMo Community
+  License, free for personal use, never bundled. Qwen3 4B stays as the any-language fallback. Spoken
+  emoji are not applied to text that is about to be translated.
+- **Cohere Transcribe 2.0 Nano** (1.3) in the catalog, and transcribe.cpp moved from v0.4.0 to v0.6.0
+  to run it: a 456M-parameter model (528 MB at Q8_0, Apache 2.0) that hears 14 languages, English and
+  Japanese among them, and tells them apart by itself. In the Japanese ears bake-off (120 subtitle-cut
+  clips of Tokyo and Hokkaido street interviews, `kaiboard-out/bench/ears-bakeoff-2026-12-22/`) its
+  character error rate against the captions was 23.8% Tokyo / 37.2% Hokkaido, and against the models'
+  consensus 7.5% / 22.7%: better than Parakeet Japanese (27.5 / 43.3, 9.6 / 20.0) and close to Haas-ja
+  1.5 (22.2 / 36.3, 7.7 / 15.9), which has no engine in the app yet. In the app it hears an 8 s sentence
+  in 0.8 s, loads in 50 ms (the file is memory-mapped) and adds about 600 MB. 0.6.0 also maps every
+  transcribe.cpp model into memory, treats a language the model does not list as an error (the engine
+  now drops such a hint in favour of the model's own detection, or English), and reports the detected
+  language where the family does; Cohere's does not, so a pair heard by one model is told apart by the
+  script of the text. Granite Speech 4.1 2B left the catalog: 3.3 GB and 3 to 4 s a sentence are not
+  worth it once a 0.5 GB model hears both sides; an installed copy still runs through "Add a model
+  file". Canary 180M, Canary 1B and the language detector were re-tested on 0.6.0.
+- **Sets for English \u21c4 Japanese** (1.3): the pair is chosen as one thing in Settings, "Mid quality"
+  (Cohere Nano + PLaMo 0.8B) or "High quality" (Cohere Nano + PLaMo 2B). One tap sets the speech model,
+  the translator and "Write in"; About explains the two-model pipeline; Get downloads what is missing
+  after a single internet question. A model that hears both sides is asked to tell them apart whatever
+  "I speak" says (the row says so), and the detector and second set of ears are loaded only for
+  one-language models. Measured on the ThinkPhone (8 GB) with its usual apps in the background: the
+  Mid set peaks at 1.46 GB and answers about 1.2 s after the stop, the High set at 2.6 GB and about
+  2.2 s. Parakeet Japanese with PLaMo 2B, by contrast, was killed by the low-memory killer twice at
+  about 2.4 GB resident plus swap, which is why the pair rests on one small model. Other pairs will get
+  their own sets.
 - **A dictation that types nothing says why** (1.2.1): nothing heard, nothing recognized, another app
   has the microphone (Android's own silencing report), the microphone would not open or cut out, the
   model stopped answering (dropped and reloaded after 90 s), or the field refused the text (then it is
@@ -184,6 +214,7 @@ Offered for download in Settings, not bundled:
 - **Parakeet TDT-CTC 0.6B Japanese** by NVIDIA, CC BY 4.0, converted for parakeet.cpp by kun432.
 - **llama.cpp** by Georgi Gerganov and contributors, MIT (the translator's engine).
 - **Qwen3-4B-Instruct-2507** by Alibaba Cloud, Apache 2.0, quantized by Unsloth.
-- **Granite Speech 4.1 2B** by IBM, Apache 2.0, converted for transcribe.cpp by handy-computer.
+- **Cohere Transcribe 2.0 Nano** by Cohere, Apache 2.0, converted for transcribe.cpp by handy-computer.
+- **PLaMo 3 Translate 2B and 0.8B** by Preferred Networks, Inc., PLaMo Community License (downloaded from their repository, never bundled).
 - **GitHub and X marks** from Simple Icons, CC0.
   CC BY 4.0 requires crediting it as "Fluid Speech Mini by FluidVoice".

@@ -2,6 +2,9 @@ package kaizo.co.WhisperVoiceKeyboard.engine
 
 import com.whispercpp.whisper.WhisperContext
 
+/** A piece of speech as text, with the language the model found it in when it was left to tell ("auto"). */
+data class Hearing(val text: String, val language: String? = null)
+
 /**
  * A speech-to-text engine with one model loaded. The keyboard keeps a single engine in memory;
  * switching models releases the old one first.
@@ -18,6 +21,12 @@ interface SpeechEngine {
         vocabulary: List<String> = emptyList(),
         digits: Boolean = true, // numbers as figures, for models with their own switch (ITN)
     ): String
+
+    /** [transcribe], plus the language heard, for models that report it; the others leave it null. */
+    suspend fun hear(
+        samples: FloatArray, threads: Int, language: String, translateTo: String? = null,
+        vocabulary: List<String> = emptyList(), digits: Boolean = true,
+    ): Hearing = Hearing(transcribe(samples, threads, language, translateTo, vocabulary, digits))
 
     /** Whether the loaded model can translate speech into another language. */
     val canTranslate: Boolean get() = false

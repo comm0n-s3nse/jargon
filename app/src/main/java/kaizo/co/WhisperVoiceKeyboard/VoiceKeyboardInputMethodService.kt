@@ -62,6 +62,7 @@ import kaizo.co.WhisperVoiceKeyboard.audio.Chunker
 import com.transcribecpp.Detection
 import com.transcribecpp.LangIdContext
 import kaizo.co.WhisperVoiceKeyboard.models.hears
+import kaizo.co.WhisperVoiceKeyboard.models.hearsAll
 import kaizo.co.WhisperVoiceKeyboard.models.secondEarsFor
 import kaizo.co.WhisperVoiceKeyboard.models.LANG_ID_FILE
 import java.util.Collections
@@ -605,8 +606,14 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     // Null when there is nothing to translate, or the translator failed: then the text is typed as heard.
     private suspend fun translateIfAsked(text: String): String? {
         val llm = translator ?: return null
-        val spokenLang = (detected ?: language()).takeIf { it != "auto" }
-        val target = when (val setting = translateSetting()) {
+        val setting = translateSetting()
+        // For a pair the side spoken is what the detector or the model found or, failing that, the
+        // script of the text: never the "I speak" setting, which a model that hears both sides ignores.
+        val spokenLang = when (setting) {
+            is TranslateSetting.Between -> detected ?: setting.spokenSideOf(text)
+            else -> (detected ?: language()).takeIf { it != "auto" }
+        }
+        val target = when (setting) {
             is TranslateSetting.Off -> null
             is TranslateSetting.Into -> setting.code.takeIf { it != spokenLang }
             is TranslateSetting.Between -> setting.targetFor(spokenLang, text)
@@ -697,6 +704,12 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     private suspend fun spokenLanguage(data: FloatArray): String {
         val setting = language()
         val speech = engine ?: return setting
+        // One model that hears both sides of the pair (Cohere Transcribe) is left to tell them apart
+        // itself, whatever "I speak" says; what it found in an earlier piece is kept so the pieces agree.
+        val pairSides = (translateSetting() as? TranslateSetting.Between)?.let { listOf(it.a, it.b) }
+        if (pairSides != null && secondEngine == null && loadedModel?.hearsAll(pairSides) == true && speech.canDetectLanguage) {
+            return detected ?: "auto"
+        }
         // A pair with two sets of ears: the detector picks the side, whatever the setting says. With
         // two choices a sure read comes quickly; an unsure piece goes to the main model's side.
         val pair = (translateSetting() as? TranslateSetting.Between)?.takeIf { secondEngine != null }
@@ -803,11 +816,21 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         val lang = spokenLanguage(data)
         // the piece goes to the ears that hear its language: the second model when the main one does not
         val second = secondEngine
-        val raw = if (second != null && loadedModel?.hears(lang) != true && secondModel?.hears(lang) == true) {
-            secondLock.withLock { second.transcribe(data, threadsFor(secondModel), lang, null, vocabulary(), digits) }
+        val heard = if (second != null && loadedModel?.hears(lang) != true && secondModel?.hears(lang) == true) {
+            secondLock.withLock { second.hear(data, threadsFor(secondModel), lang, null, vocabulary(), digits) }
         } else {
-            engineLock.withLock { engine?.transcribe(data, threads(), lang, translateTo(), vocabulary(), digits) }
-        }?.trim() ?: return null
+            engineLock.withLock { engine?.hear(data, threads(), lang, translateTo(), vocabulary(), digits) }
+        } ?: return null
+        // A model left to tell the language that says what it heard settles it for the rest of the
+        // recording, once it has heard enough; for a pair only one of its two sides counts.
+        if (lang == "auto" && detected == null && data.size >= DETECT_LOCK_SAMPLES) {
+            val sides = (translateSetting() as? TranslateSetting.Between)?.let { listOf(it.a, it.b) }
+            heard.language?.takeIf { sides == null || it in sides }?.let {
+                detected = it
+                printMessage("language: $it (the model's own reading)\n")
+            }
+        }
+        val raw = heard.text.trim()
         // remove special tokens like [MUSIC] or [BLANK_AUDIO]
         // bizarrely, it sometimes also does *music* or (music) so handle these case-s too
         // there's another case with flanking ♪ but it seems slightly different

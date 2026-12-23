@@ -38,8 +38,10 @@ private const val CANARY_RAM_MB = 1250
 private const val CANARY_180M_RAM_MB = 390
 // peak resident memory of parakeet.cpp's CLI on a OnePlus 15, 6.8 s clip, Q8_0, 4 threads: 953 MB
 private const val PARAKEET_JA_RAM_MB = 950
-// peak resident memory of transcribe.cpp's CLI on a OnePlus 15, 6.8 s clip, Q8_0, 4 threads: 3311 MB
-private const val GRANITE_RAM_MB = 3300
+// peak resident memory of the app process on a ThinkPhone with only this model loaded, 4 to 12 s clips,
+// Q8_0, 4 threads: 824 to 859 MB, less the app's own 260 MB (2026-12-22, build 30). transcribe.cpp 0.6.0
+// maps the file into memory, so most of this is file-backed pages the phone can drop and read again.
+private const val COHERE_NANO_RAM_MB = 600
 // peak resident memory of the app process on a OnePlus 15 with only the translator loaded, after two
 // translations: 3.2 GB, less the app's own 0.3 GB (Q4_K_M, 1024-token context, 512 batch, 4 threads)
 private const val QWEN3_4B_RAM_MB = 2900
@@ -138,19 +140,22 @@ val CATALOG = listOf(
         languages = listOf("ja"),
     ),
     CatalogModel(
-        id = "granite-speech-2b", name = "Granite Speech 4.1 2B", by = "IBM",
-        file = "granite-speech-4.1-2b-Q8_0.gguf", ramMb = GRANITE_RAM_MB,
-        summary = "English, Japanese and 4 European languages; tells them apart itself",
-        about = "IBM's speech model hears English, French, German, Spanish, Portuguese and Japanese and " +
-            "works out which is being spoken, so two people can talk through it. Japanese comes out in " +
-            "kanji where Parakeet writes kana. Heavy: about 3.3 GB of memory and 3 to 4 seconds for a " +
-            "sentence on a 2025 phone. It can translate on its own, but poorly; the translator below does " +
-            "that properly.",
-        credit = "Granite Speech 4.1 2B by IBM, Apache 2.0, converted for transcribe.cpp by handy-computer.",
-        url = "$HF/handy-computer/granite-speech-4.1-2b-gguf/resolve/main/granite-speech-4.1-2b-Q8_0.gguf",
-        sha256 = "f6054d4ceb6c4e1984a8d72de8f947d360731a4672311f6ce7b9110cce691369",
-        sizeBytes = 2_559_878_944,
-        note = "Needs a phone from about 2019 or newer, with 8 GB of memory or more.",
+        id = "cohere-transcribe-nano", name = "Cohere Transcribe 2.0 Nano", by = "Cohere",
+        file = "cohere-transcribe-2.0-nano-Q8_0.gguf", ramMb = COHERE_NANO_RAM_MB,
+        summary = "English, Japanese and 12 more; tells them apart itself",
+        // the Japanese figures are from the ears bake-off of 2026-12-22 (kaiboard-out/bench/ears-bakeoff-2026-12-22):
+        // 120 subtitle-cut clips, character error rate against the captions and against the models' consensus
+        about = "Cohere's small speech model hears 14 languages, English and Japanese among them, and works " +
+            "out which one is being spoken, so two people can talk through it with nothing to switch. On " +
+            "120 clips of Tokyo and Hokkaido street interviews it heard Japanese better than the Japanese-only " +
+            "Parakeet, and nearly as well as the best Japanese model we tried, in two thirds of the time. " +
+            "English came out word for word on our test clips. An eight-second sentence took 0.8 s on a " +
+            "2022 phone, and it loads in a blink.",
+        credit = "Cohere Transcribe 2.0 Nano by Cohere, Apache 2.0, converted for transcribe.cpp by handy-computer.",
+        url = "$HF/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/main/cohere-transcribe-2.0-nano-Q8_0.gguf",
+        sha256 = "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
+        sizeBytes = 527_797_280,
+        note = "Needs a phone from about 2019 or newer.",
         engine = ModelEngine.TRANSCRIBE_CPP,
     ),
     CatalogModel(

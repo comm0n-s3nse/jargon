@@ -81,7 +81,7 @@ private val CREDITS = listOf(
     ),
     Credit(
         "transcribe.cpp", "the transcribe.cpp authors", "MIT",
-        "The engine for Canary and other .gguf models. Its license file also lists the third-party code it carries.",
+        "The engine for Canary, Cohere Transcribe and other .gguf models. Its license file also lists the third-party code it carries.",
         "https://github.com/handy-computer/transcribe.cpp", "transcribecpp-mit.txt"
     ),
     Credit(
@@ -125,9 +125,9 @@ private val CREDITS = listOf(
         "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF"
     ),
     Credit(
-        "Granite Speech 4.1 2B (a model you can add)", "IBM, converted by handy-computer", "Apache 2.0",
-        "Not included in the app. Hears English, Japanese and four European languages, and tells them apart.",
-        "https://huggingface.co/handy-computer/granite-speech-4.1-2b-gguf"
+        "Cohere Transcribe 2.0 Nano (a model you can add)", "Cohere, converted by handy-computer", "Apache 2.0",
+        "Not included in the app. Hears English, Japanese and twelve more languages and tells them apart: the listening half of the English \u21c4 Japanese sets.",
+        "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf"
     ),
 )
 

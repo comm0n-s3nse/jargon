@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,6 +43,14 @@ import kaizo.co.WhisperVoiceKeyboard.models.ACTIVE_MODEL_KEY
 import kaizo.co.WhisperVoiceKeyboard.models.CATALOG
 import kaizo.co.WhisperVoiceKeyboard.models.LANG_ID_FILE
 import kaizo.co.WhisperVoiceKeyboard.models.CatalogModel
+import kaizo.co.WhisperVoiceKeyboard.models.InterpreterTier
+import kaizo.co.WhisperVoiceKeyboard.models.TIERS
+import kaizo.co.WhisperVoiceKeyboard.models.catalogById
+import kaizo.co.WhisperVoiceKeyboard.models.hearsAll
+import kaizo.co.WhisperVoiceKeyboard.models.pairLabel
+import kaizo.co.WhisperVoiceKeyboard.models.parts
+import kaizo.co.WhisperVoiceKeyboard.models.tierFor
+import kaizo.co.WhisperVoiceKeyboard.translate.TranslateSetting
 import kaizo.co.WhisperVoiceKeyboard.models.CpuFeatures
 import kaizo.co.WhisperVoiceKeyboard.models.LANGUAGES
 import kaizo.co.WhisperVoiceKeyboard.models.languagesFor
@@ -103,6 +113,9 @@ fun ModelSettings() {
     var confirmAdd by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<CatalogModel?>(null) }
     var confirmInternet by remember { mutableStateOf<CatalogModel?>(null) }
+    // a set of two models for a pair: the explanation, then its internet question
+    var tierInfo by remember { mutableStateOf<InterpreterTier?>(null) }
+    var confirmTierNet by remember { mutableStateOf<InterpreterTier?>(null) }
     // what to show on a model's row while it downloads, or after it failed
     var rowText by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var busy by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -193,6 +206,24 @@ fun ModelSettings() {
     val detectorInstalled = store.installed(LANG_ID_FILE) != null
     // with a translator installed the text can come out in any language, not only the model's own
     val written = if (translatorInstalled) LANGUAGES.filter { it.first != "auto" } else offered.filter { it.first != "auto" }
+    // "English \u21c4 Japanese" with one model that hears both sides: it tells them apart itself, so the
+    // language row has nothing to choose and the detector is not needed
+    val pairSides = (TranslateSetting.parse(translateTo) as? TranslateSetting.Between)?.let { listOf(it.a, it.b) }
+    val activeHearsPair = pairSides != null && active?.hearsAll(pairSides) == true
+    // the set the current choices amount to, if they amount to one
+    val translatorInUse = translators.firstOrNull { it.id == translatorId } ?: store.translator(prefs)
+    val currentTier = tierFor(active?.fileName, translatorInUse?.fileName, translateTo)
+
+    // one tap sets all three: the speech model, the translator and "Write in"
+    fun selectTier(t: InterpreterTier) {
+        val ears = installed[catalogById(t.hearing).file] ?: return
+        val words = installed[catalogById(t.translator).file] ?: return
+        prefs.edit().putString(ACTIVE_MODEL_KEY, ears.id).putString(TRANSLATOR_KEY, words.id).putString(TRANSLATE_KEY, t.pair).apply()
+        activeId = ears.id
+        translatorId = words.id
+        translateTo = t.pair
+        note = context.getString(R.string.model_switch_note)
+    }
 
     fun select(model: ModelEntry) {
         prefs.edit().putString(ACTIVE_MODEL_KEY, model.id).apply()
@@ -221,9 +252,9 @@ fun ModelSettings() {
     val activeTranslates = active?.let { catalogFor(it.fileName)?.translates == true } == true
 
     @Composable
-    fun header(text: Int) {
+    fun headerText(text: String) {
         Text(
-            stringResource(text),
+            text,
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
@@ -231,6 +262,9 @@ fun ModelSettings() {
                 .padding(start = 16.dp, top = 16.dp)
         )
     }
+
+    @Composable
+    fun header(text: Int) = headerText(stringResource(text))
 
     Column {
         // one recommended model, installed or not
@@ -343,6 +377,8 @@ fun ModelSettings() {
                 supportingContent = {
                     Text(
                         when {
+                            // one model for both sides of the pair is left to tell them apart
+                            activeHearsPair -> stringResource(R.string.language_pair_model_decides, languageName(pairSides!![0]), languageName(pairSides[1]))
                             // a model of one language (Parakeet Japanese) is asked for that one, whatever is set
                             active.languages.size == 1 -> languageName(active.languages[0])
                             active.engine == ModelEngine.PARAKEET_CPP -> stringResource(R.string.language_model_decides)
@@ -369,7 +405,7 @@ fun ModelSettings() {
                     }
                 },
                 modifier = Modifier.clickable(
-                    enabled = !active.englishOnly && active.engine != ModelEngine.PARAKEET_CPP && active.languages.size != 1
+                    enabled = !active.englishOnly && active.engine != ModelEngine.PARAKEET_CPP && active.languages.size != 1 && !activeHearsPair
                 ) { menuOpen = true }
             )
 
@@ -402,8 +438,9 @@ fun ModelSettings() {
                                 if (translatorInstalled) {
                                     // two people talking: whichever language is heard is written as the other
                                     DropdownMenuItem(text = { Text(stringResource(R.string.translate_pair_en_ja)) }, onClick = {
-                                        // with one-language ears, the detector decides which side each piece is
-                                        if (!detectorInstalled) confirm = detector
+                                        // with one-language ears the detector decides which side each piece is;
+                                        // a model that hears both sides (Cohere Transcribe) tells them apart itself
+                                        if (!detectorInstalled && active?.hearsAll(listOf("en", "ja")) != true) confirm = detector
                                         translateTo = PAIR_EN_JA
                                         prefs.edit().putString(TRANSLATE_KEY, PAIR_EN_JA).apply()
                                         translateMenuOpen = false
@@ -431,6 +468,41 @@ fun ModelSettings() {
         header(R.string.translation_header)
         CATALOG.filter { it.translates && !it.hidden }.forEach { catalogRow(it) }
         if (activeTranslates) languageRows()
+
+        // Two models chosen as one, for talking across a pair: each pair's tiers, then the parts below
+        @Composable
+        fun tierRow(t: InterpreterTier) {
+            val parts = t.parts
+            val missing = parts.filter { installed[it.file] == null }
+            val supported = CpuFeatures.supportsGguf()
+            val progress = parts.firstNotNullOfOrNull { p -> rowText[p.id]?.let { "${p.name}: $it" } }
+            ListItem(
+                headlineContent = { Text(t.name) },
+                supportingContent = {
+                    Text(progress ?: if (supported) "${ramLabel(t.ramMb)} · ${t.summary}" else stringResource(R.string.model_unsupported))
+                },
+                leadingContent = {
+                    if (missing.isEmpty()) RadioButton(selected = currentTier?.id == t.id, onClick = null)
+                    else Icon(Icons.Outlined.Download, null)
+                },
+                trailingContent = {
+                    if (supported) TextButton(onClick = { tierInfo = t }, contentPadding = FlushEnd) {
+                        Text(stringResource(if (missing.isEmpty()) R.string.tier_about else R.string.model_get))
+                    }
+                },
+                modifier = Modifier.clickable(enabled = supported) { if (missing.isEmpty()) selectTier(t) else tierInfo = t }
+            )
+        }
+
+        TIERS.map { it.pair }.distinct().forEach { pair ->
+            headerText(pairLabel(pair))
+            Text(
+                stringResource(R.string.pair_intro),
+                fontSize = 14.sp,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+            )
+            TIERS.filter { it.pair == pair }.forEach { tierRow(it) }
+        }
 
         // the text model that translates what any speech model heard: "Write in" then works for every model
         header(R.string.translator_header)
@@ -520,6 +592,84 @@ fun ModelSettings() {
             },
             dismissButton = {
                 TextButton(onClick = { confirmInternet = null }) { Text(stringResource(R.string.model_cancel)) }
+            }
+        )
+    }
+
+    // a set explained: what each model does, how good and how quick it is, and what it takes
+    tierInfo?.let { t ->
+        val parts = t.parts
+        val missing = parts.filter { installed[it.file] == null }
+        val chosen = currentTier?.id == t.id
+        AlertDialog(
+            onDismissRequest = { tierInfo = null },
+            title = { Text("${t.name} · ${pairLabel(t.pair)}") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.tier_how, parts[0].name, parts[1].name))
+                    Text(t.about, modifier = Modifier.padding(top = 12.dp))
+                    Text(
+                        stringResource(
+                            R.string.tier_facts,
+                            parts.joinToString(" + ") { downloadSizeLabel(it.sizeBytes) },
+                            ramLabel(t.ramMb).removeSuffix(" RAM")
+                        ),
+                        modifier = Modifier.padding(top = 12.dp)
+                    )
+                    t.note?.let { Text(it, modifier = Modifier.padding(top = 4.dp)) }
+                    if (missing.size == 1) {
+                        Text(stringResource(R.string.tier_have_one, (parts - missing.toSet()).first().name), modifier = Modifier.padding(top = 4.dp))
+                    }
+                    parts.forEach {
+                        Text(stringResource(R.string.download_credit, it.credit), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+            },
+            confirmButton = {
+                when {
+                    missing.isNotEmpty() -> TextButton(onClick = { tierInfo = null; confirmTierNet = t }) { Text(stringResource(R.string.model_get)) }
+                    !chosen -> TextButton(onClick = { tierInfo = null; selectTier(t) }) { Text(stringResource(R.string.tier_use)) }
+                    else -> TextButton(onClick = { tierInfo = null }) { Text(stringResource(R.string.tier_close)) }
+                }
+            },
+            dismissButton = {
+                if (missing.isNotEmpty() || !chosen) {
+                    TextButton(onClick = { tierInfo = null }) { Text(stringResource(R.string.model_cancel)) }
+                }
+            }
+        )
+    }
+
+    // the internet question for a set: the files it still needs, asked once for both
+    confirmTierNet?.let { t ->
+        val missing = t.parts.filter { installed[it.file] == null }
+        AlertDialog(
+            onDismissRequest = { confirmTierNet = null },
+            title = { Text(stringResource(R.string.net_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.net_body_files,
+                        missing.joinToString(" and ") { "${it.name} (${downloadSizeLabel(it.sizeBytes)})" },
+                        missing.mapNotNull { m -> m.url?.let { Uri.parse(it).host } }.distinct().joinToString(" and ")
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmTierNet = null
+                    note = null
+                    for (m in missing) {
+                        try {
+                            downloader.start(m)
+                        } catch (e: Exception) {
+                            note = context.getString(R.string.model_download_failed, m.name, e.localizedMessage ?: "")
+                        }
+                    }
+                }) { Text(stringResource(R.string.net_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmTierNet = null }) { Text(stringResource(R.string.model_cancel)) }
             }
         )
     }

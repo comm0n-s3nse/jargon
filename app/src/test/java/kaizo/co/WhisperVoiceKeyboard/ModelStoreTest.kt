@@ -6,6 +6,7 @@ import kaizo.co.WhisperVoiceKeyboard.models.isEnglishOnly
 import kaizo.co.WhisperVoiceKeyboard.models.labelFor
 import kaizo.co.WhisperVoiceKeyboard.models.languageFor
 import kaizo.co.WhisperVoiceKeyboard.models.hears
+import kaizo.co.WhisperVoiceKeyboard.models.hearsAll
 import kaizo.co.WhisperVoiceKeyboard.models.secondEarsFor
 import kaizo.co.WhisperVoiceKeyboard.models.safeModelFileName
 import org.junit.Assert.assertEquals
@@ -98,6 +99,9 @@ class ModelStoreTest {
         val pair = listOf("en", "ja")
         assertTrue(tinyEn.hears("en")); assertFalse(tinyEn.hears("ja"))
         assertTrue(small.hears("ja")); assertFalse(ja.hears("en")); assertTrue(granite.hears("ja"))
+        // one set of ears for the whole pair: a file that lists both sides, or Whisper's any-language files
+        assertTrue(granite.hearsAll(pair)); assertTrue(small.hearsAll(pair))
+        assertFalse(ja.hearsAll(pair)); assertFalse(tinyEn.hearsAll(pair)); assertFalse(ptOnly.hearsAll(pair))
         // Parakeet Japanese borrows the smallest English-only ears, not multilingual Whisper or Granite
         assertEquals(tinyEn.id, secondEarsFor(ja, pair, all)?.id)
         // Whisper Tiny (English) borrows the one-language Japanese model over Granite's six

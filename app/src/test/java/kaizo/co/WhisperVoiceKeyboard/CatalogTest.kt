@@ -49,7 +49,7 @@ class CatalogTest {
         assertEquals(ModelEngine.WHISPER_CPP, CATALOG.first { it.id == "whisper-small" }.engine)
         assertEquals(ModelEngine.PARAKEET_CPP, CATALOG.first { it.id == "fluid-speech-mini" }.engine)
         assertEquals(ModelEngine.PARAKEET_CPP, CATALOG.first { it.id == "parakeet-ja" }.engine)
-        assertEquals(ModelEngine.TRANSCRIBE_CPP, CATALOG.first { it.id == "granite-speech-2b" }.engine)
+        assertEquals(ModelEngine.TRANSCRIBE_CPP, CATALOG.first { it.id == "cohere-transcribe-nano" }.engine)
         assertEquals(ModelEngine.LLAMA_CPP, CATALOG.first { it.id == "qwen3-4b" }.engine)
         // the translators are the only text models, PLaMo first, and no text model poses as a speech model
         assertEquals(listOf("plamo-3-translate-2b", "plamo-3-translate-0.8b", "qwen3-4b"), CATALOG.filter { it.translator }.map { it.id })

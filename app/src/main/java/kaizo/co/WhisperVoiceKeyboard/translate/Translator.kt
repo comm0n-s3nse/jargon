@@ -24,9 +24,18 @@ sealed class TranslateSetting {
         fun targetFor(spoken: String?, text: String): String? {
             if (spoken == a) return b
             if (spoken == b) return a
+            return spokenSideOf(text)?.let { if (it == a) b else a }
+        }
+
+        /**
+         * The side of the pair [text] is in, read from its script: Japanese or Chinese characters
+         * mean the one side of a pair that has one, anything else the other. Null for a pair this
+         * cannot tell apart (two Latin-script languages), which a detector then has to settle.
+         */
+        fun spokenSideOf(text: String): String? {
             val cjkSide = listOf(a, b).singleOrNull { it in CJK_LANGS } ?: return null
             val otherSide = if (cjkSide == a) b else a
-            return if (isCjkText(text)) otherSide else cjkSide
+            return if (isCjkText(text)) cjkSide else otherSide
         }
     }
 

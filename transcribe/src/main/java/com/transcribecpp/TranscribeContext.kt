@@ -12,6 +12,9 @@ data class TranscribeCapabilities(
     val languages: List<String>,
 )
 
+/** What the model heard: the text, and the language it found when it was left to tell ("auto"), if it says. */
+data class Heard(val text: String, val language: String?)
+
 /** A model loaded by transcribe.cpp (a GGUF such as Canary). Calls are serialized on one thread. */
 class TranscribeContext private constructor(
     private var ptr: Long,
@@ -27,10 +30,17 @@ class TranscribeContext private constructor(
         samples: FloatArray, threads: Int, language: String, targetLanguage: String?,
         vocabulary: List<String> = emptyList(), // custom terms, for models that take them
         digits: Boolean = true, // numbers as figures (ITN), for families with the switch; others ignore it
-    ): String = withContext(scope.coroutineContext) {
+    ): String = hear(samples, threads, language, targetLanguage, vocabulary, digits).text
+
+    /** [transcribe], and the language the model found when [language] was "auto" (Cohere says; Parakeet does not). */
+    suspend fun hear(
+        samples: FloatArray, threads: Int, language: String, targetLanguage: String?,
+        vocabulary: List<String> = emptyList(), digits: Boolean = true,
+    ): Heard = withContext(scope.coroutineContext) {
         require(ptr != 0L)
-        TranscribeLib.transcribe(ptr, threads, samples, language, targetLanguage, vocabulary.toTypedArray(), digits)
+        val text = TranscribeLib.transcribe(ptr, threads, samples, language, targetLanguage, vocabulary.toTypedArray(), digits)
             ?: throw RuntimeException("transcription failed: ${TranscribeLib.lastError()}")
+        Heard(text, TranscribeLib.detectedLanguage(ptr).takeIf { it.isNotEmpty() })
     }
 
     suspend fun release() = withContext(scope.coroutineContext) {
@@ -74,5 +84,6 @@ private object TranscribeLib {
         ctx: Long, threads: Int, audio: FloatArray, language: String, targetLanguage: String?,
         vocabulary: Array<String>?, digits: Boolean,
     ): String?
+    external fun detectedLanguage(ctx: Long): String
     external fun free(ctx: Long)
 }

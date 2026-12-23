@@ -48,6 +48,8 @@ JNIEXPORT jlong JNICALL
 Java_com_transcribecpp_TranscribeLib_load(JNIEnv *env, jobject, jstring path, jint threads) {
     const char *p = env->GetStringUTFChars(path, nullptr);
     transcribe_model *model = nullptr;
+    // Default load parameters: since transcribe.cpp 0.6.0 the weights are memory-mapped, so they sit
+    // in file-backed pages Android can drop and read again rather than memory it charges to the app.
     const transcribe_status st = transcribe_model_load_file(p, nullptr, &model);
     env->ReleaseStringUTFChars(path, p);
     if (st != TRANSCRIBE_OK || !model) {
@@ -144,6 +146,15 @@ Java_com_transcribecpp_TranscribeLib_transcribe(JNIEnv *env, jobject, jlong ptr,
     }
     const char *text = transcribe_full_text(h->session);
     return env->NewStringUTF(text ? text : "");
+}
+
+// The language the model found in the last transcription on this handle ("ja"), for a model that was
+// left to tell it; "" when a language was given, or the family does not say.
+JNIEXPORT jstring JNICALL
+Java_com_transcribecpp_TranscribeLib_detectedLanguage(JNIEnv *env, jobject, jlong ptr) {
+    auto *h = reinterpret_cast<Handle *>(ptr);
+    const char *lang = (h && h->session) ? transcribe_detected_language(h->session) : nullptr;
+    return env->NewStringUTF(lang ? lang : "");
 }
 
 JNIEXPORT void JNICALL

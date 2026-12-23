@@ -113,6 +113,9 @@ fun ModelEntry.hears(lang: String): Boolean = when {
     else -> true
 }
 
+/** Whether the model hears every one of [langs]: one set of ears for a whole pair (Cohere Transcribe, Whisper). */
+fun ModelEntry.hearsAll(langs: List<String>): Boolean = langs.all { hears(it) }
+
 // how narrowly a model listens: a one-language file first, a 99-language one last
 private val ModelEntry.specificity: Int
     get() = when {

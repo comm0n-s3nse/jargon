@@ -30,6 +30,10 @@ class TranslatorTest {
         assertEquals("en", pair.targetFor(null, "駅はどこですか"))
         assertEquals("ja", pair.targetFor(null, "Where is the station?"))
         assertEquals("ja", pair.targetFor("auto", "Two tickets to Otaru, please."))
+        // the side spoken, read from the script, for the marks and the translator's prompt when nothing detected it
+        assertEquals("ja", pair.spokenSideOf("甲殻類アレルギーがあります"))
+        assertEquals("en", pair.spokenSideOf("I have a shellfish allergy"))
+        assertNull(TranslateSetting.Between("en", "pt").spokenSideOf("Onde fica a estação?"))
         // a pair with no Japanese or Chinese side cannot be told apart by script
         assertNull(TranslateSetting.Between("en", "pt").targetFor(null, "Onde fica a estação?"))
         assertEquals("pt", TranslateSetting.Between("en", "pt").targetFor("en", "Where is the station?"))
