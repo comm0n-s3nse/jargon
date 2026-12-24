@@ -67,6 +67,22 @@ val TIERS = listOf(
 
 fun tierById(id: String): InterpreterTier? = TIERS.firstOrNull { it.id == id }
 
+/** The id of the set the Interpreter uses, kept apart from the keyboard's own speech model. */
+const val INTERP_SET_KEY = "interpreter_set"
+
+/**
+ * The Interpreter's set: the one chosen, if both its models are among [installedFiles], else the
+ * first set that is complete, else null. The keyboard borrows it while "Write in" is the set's pair,
+ * and its twin-arrow key shows whenever this is not null.
+ */
+fun interpreterSet(prefs: android.content.SharedPreferences, installedFiles: Set<String>): InterpreterTier? =
+    interpreterSet(prefs.getString(INTERP_SET_KEY, null), installedFiles)
+
+fun interpreterSet(chosenId: String?, installedFiles: Set<String>): InterpreterTier? {
+    val usable = TIERS.filter { t -> t.parts.all { it.file in installedFiles } }
+    return usable.firstOrNull { it.id == chosenId } ?: usable.firstOrNull()
+}
+
 /** How a set sits on a phone with [phoneGb] of memory as sold: comfortably, tightly, or not at all. */
 enum class TierFit { FINE, TIGHT, SMALL }
 

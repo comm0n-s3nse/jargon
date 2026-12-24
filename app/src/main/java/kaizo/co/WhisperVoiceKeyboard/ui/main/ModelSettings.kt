@@ -45,7 +45,9 @@ import kaizo.co.WhisperVoiceKeyboard.models.ACTIVE_MODEL_KEY
 import kaizo.co.WhisperVoiceKeyboard.models.CATALOG
 import kaizo.co.WhisperVoiceKeyboard.models.LANG_ID_FILE
 import kaizo.co.WhisperVoiceKeyboard.models.CatalogModel
+import kaizo.co.WhisperVoiceKeyboard.models.INTERP_SET_KEY
 import kaizo.co.WhisperVoiceKeyboard.models.InterpreterTier
+import kaizo.co.WhisperVoiceKeyboard.models.interpreterSet
 import kaizo.co.WhisperVoiceKeyboard.models.TIERS
 import kaizo.co.WhisperVoiceKeyboard.models.TierFit
 import kaizo.co.WhisperVoiceKeyboard.models.fitOn
@@ -218,30 +220,23 @@ fun ModelSettings() {
     // language row has nothing to choose and the detector is not needed
     val pairSides = (TranslateSetting.parse(translateTo) as? TranslateSetting.Between)?.let { listOf(it.a, it.b) }
     val activeHearsPair = pairSides != null && active?.hearsAll(pairSides) == true
-    // the set the current choices amount to, if they amount to one
-    val translatorInUse = translators.firstOrNull { it.id == translatorId } ?: store.translator(prefs)
-    val currentTier = tierFor(active?.fileName, translatorInUse?.fileName, translateTo)
+    // The Interpreter's set, its own setting: the keyboard's speech model is never changed by it, and
+    // the keyboard borrows the set only while "Write in" is the pair.
+    var interpSetId by remember { mutableStateOf(prefs.getString(INTERP_SET_KEY, "") ?: "") }
+    val currentTier = interpreterSet(interpSetId, installed.keys)
 
-    // one tap sets all three: the speech model, the translator and "Write in"
+    // one tap: the Interpreter's set, and the translator the keyboard's "Write in" uses, so both follow the steer
     fun selectTier(t: InterpreterTier) {
-        val ears = installed[catalogById(t.hearing).file] ?: return
         val words = installed[catalogById(t.translator).file] ?: return
-        prefs.edit().putString(ACTIVE_MODEL_KEY, ears.id).putString(TRANSLATOR_KEY, words.id).putString(TRANSLATE_KEY, t.pair).apply()
-        activeId = ears.id
+        prefs.edit().putString(INTERP_SET_KEY, t.id).putString(TRANSLATOR_KEY, words.id).apply()
+        interpSetId = t.id
         translatorId = words.id
-        translateTo = t.pair
-        note = context.getString(R.string.model_switch_note)
+        note = context.getString(R.string.tier_chosen_note)
     }
 
     fun select(model: ModelEntry) {
         prefs.edit().putString(ACTIVE_MODEL_KEY, model.id).apply()
         activeId = model.id
-        note = context.getString(R.string.model_switch_note)
-    }
-
-    fun selectTranslator(model: ModelEntry) {
-        prefs.edit().putString(TRANSLATOR_KEY, model.id).apply()
-        translatorId = model.id
         note = context.getString(R.string.model_switch_note)
     }
 
@@ -255,9 +250,6 @@ fun ModelSettings() {
         models = store.list()
         translatorId = store.translator(prefs)?.id ?: ""
     }
-
-    // the active model's section is where its language rows go
-    val activeTranslates = active?.let { catalogFor(it.fileName)?.translates == true } == true
 
     @Composable
     fun headerText(text: String) {
@@ -291,11 +283,8 @@ fun ModelSettings() {
                         )
                     },
                     leadingContent = {
-                        when {
-                            translatorRow -> RadioButton(selected = entry.id == translatorId, onClick = null)
-                            selectable -> RadioButton(selected = entry.id == active?.id, onClick = null)
-                            else -> Icon(Icons.Outlined.Translate, null)
-                        }
+                        if (selectable && !translatorRow) RadioButton(selected = entry.id == active?.id, onClick = null)
+                        else Icon(Icons.Outlined.Translate, null)
                     },
                     trailingContent = {
                         if (entry.builtIn) {
@@ -304,9 +293,7 @@ fun ModelSettings() {
                             TextButton(onClick = { remove(entry) }, contentPadding = FlushEnd) { Text(stringResource(R.string.model_remove)) }
                         }
                     },
-                    modifier = Modifier.clickable(enabled = supported && (selectable || translatorRow)) {
-                        if (translatorRow) selectTranslator(entry) else select(entry)
-                    }
+                    modifier = Modifier.clickable(enabled = supported && selectable && !translatorRow) { select(entry) }
                 )
             } else {
                 ListItem(
@@ -344,8 +331,13 @@ fun ModelSettings() {
             }
         }
 
-        header(R.string.model_header)
-        CATALOG.filter { !it.translates && !it.hidden && !it.translator }.forEach { catalogRow(it) }
+        header(R.string.keyboard_header)
+        Text(
+            stringResource(R.string.keyboard_intro),
+            fontSize = 14.sp,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+        )
+        CATALOG.filter { !it.hidden && !it.translator }.forEach { catalogRow(it) }
 
         // models added by hand that are not one of the recommended ones
         models.filter { catalogFor(it.fileName) == null }.forEach { model ->
@@ -426,7 +418,7 @@ fun ModelSettings() {
                         Text(
                             when {
                                 translateTo.isEmpty() -> stringResource(R.string.translate_off)
-                                translateTo.startsWith("pair:") -> stringResource(R.string.translate_pair_en_ja)
+                                translateTo.startsWith("pair:") -> stringResource(R.string.translate_pair_as_interpreter, pairLabel(translateTo))
                                 else -> languageName(translateTo)
                             }
                         )
@@ -443,14 +435,11 @@ fun ModelSettings() {
                                         translateMenuOpen = false
                                     }
                                 )
-                                if (translatorInstalled) {
-                                    // two people talking: whichever language is heard is written as the other
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.translate_pair_en_ja)) }, onClick = {
-                                        // with one-language ears the detector decides which side each piece is;
-                                        // a model that hears both sides (Cohere Transcribe) tells them apart itself
-                                        if (!detectorInstalled && active?.hearsAll(listOf("en", "ja")) != true) confirm = detector
-                                        translateTo = PAIR_EN_JA
-                                        prefs.edit().putString(TRANSLATE_KEY, PAIR_EN_JA).apply()
+                                currentTier?.let { set ->
+                                    // two people talking through the keyboard: the Interpreter's set does the work
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.translate_pair_as_interpreter, pairLabel(set.pair))) }, onClick = {
+                                        translateTo = set.pair
+                                        prefs.edit().putString(TRANSLATE_KEY, set.pair).apply()
                                         translateMenuOpen = false
                                     })
                                 }
@@ -470,12 +459,7 @@ fun ModelSettings() {
             }
         }
         }
-        if (!activeTranslates) languageRows()
-
-        // the models that write in a language you choose: Whisper's multilingual ones and Canary
-        header(R.string.translation_header)
-        CATALOG.filter { it.translates && !it.hidden }.forEach { catalogRow(it) }
-        if (activeTranslates) languageRows()
+        languageRows()
 
         // Two models chosen as one, for talking across a pair: each pair's tiers, then the parts below
         @Composable
@@ -519,18 +503,22 @@ fun ModelSettings() {
             )
         }
 
+        header(R.string.interp_title)
+        Text(
+            stringResource(R.string.pair_intro),
+            fontSize = 14.sp,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+        )
         TIERS.map { it.pair }.distinct().forEach { pair ->
-            headerText(pairLabel(pair))
             Text(
-                stringResource(R.string.pair_intro),
-                fontSize = 14.sp,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+                pairLabel(pair), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp)
             )
             TIERS.filter { it.pair == pair }.forEach { tierRow(it) }
         }
 
-        // the text model that translates what any speech model heard: "Write in" then works for every model
-        header(R.string.translator_header)
+        // everything else on the phone: the translators the sets are made of, and files added by hand
+        header(R.string.models_header)
         CATALOG.filter { it.translator }.forEach { catalogRow(it, selectable = false, translatorRow = true) }
 
         ListItem(

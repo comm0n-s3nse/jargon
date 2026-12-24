@@ -3,7 +3,6 @@ package kaizo.co.WhisperVoiceKeyboard.ui.interp
 import android.app.Application
 import android.content.Context
 import android.os.SystemClock
-import android.speech.tts.TextToSpeech
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,16 +16,15 @@ import kaizo.co.WhisperVoiceKeyboard.audio.trimSilence
 import kaizo.co.WhisperVoiceKeyboard.engine.Engines
 import kaizo.co.WhisperVoiceKeyboard.joinPieces
 import kaizo.co.WhisperVoiceKeyboard.media.decodeWaveFile
-import kaizo.co.WhisperVoiceKeyboard.models.ACTIVE_MODEL_KEY
+import kaizo.co.WhisperVoiceKeyboard.models.INTERP_SET_KEY
 import kaizo.co.WhisperVoiceKeyboard.models.InterpreterTier
 import kaizo.co.WhisperVoiceKeyboard.models.LANGUAGE_KEY
 import kaizo.co.WhisperVoiceKeyboard.models.ModelStore
 import kaizo.co.WhisperVoiceKeyboard.models.TIERS
-import kaizo.co.WhisperVoiceKeyboard.models.TRANSLATE_KEY
 import kaizo.co.WhisperVoiceKeyboard.models.TRANSLATOR_KEY
 import kaizo.co.WhisperVoiceKeyboard.models.catalogById
 import kaizo.co.WhisperVoiceKeyboard.models.parts
-import kaizo.co.WhisperVoiceKeyboard.models.tierFor
+import kaizo.co.WhisperVoiceKeyboard.translate.Voice
 import kaizo.co.WhisperVoiceKeyboard.models.languageName
 import kaizo.co.WhisperVoiceKeyboard.recorder.Recorder
 import kaizo.co.WhisperVoiceKeyboard.translate.TranslateSetting
@@ -45,7 +43,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Collections
-import java.util.Locale
 
 private const val TAG = "Interpreter"
 private const val TIMEOUT_MS = 90_000L
@@ -65,7 +62,7 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
 
     private val prefs = app.getSharedPreferences(app.getString(R.string.preference_file_key), Context.MODE_PRIVATE)
     /** The pair in use, re-read whenever the set changes. */
-    var pair by mutableStateOf(Engines.pair(prefs)); private set
+    var pair by mutableStateOf(Engines.interpreterPair(app, prefs)); private set
     /** The language the phone's owner speaks: "I speak" when it is a side of the pair, else the first side. */
     val mySide: String get() = pair?.let { p -> prefs.getString(LANGUAGE_KEY, p.a)?.takeIf { it == p.a || it == p.b } ?: p.a } ?: "en"
     val theirSide: String get() = pair?.let { if (mySide == it.a) it.b else it.a } ?: "ja"
@@ -91,8 +88,6 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
     private var heardSpeech = false
     private var turnCount = 0
     private val recordLock = Mutex()
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
 
     init {
         Engines.interpreterOpen = true
@@ -104,7 +99,7 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             problem = null
             ready = false
-            pair = Engines.pair(prefs)
+            pair = Engines.interpreterPair(getApplication(), prefs)
             val why = Engines.loadSet(getApplication(), prefs) { status = it }
             status = null
             problem = why
@@ -122,18 +117,17 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
         return TIERS.filter { t -> t.parts.all { it.file in files } }
     }
 
-    /** The set the current choices amount to, if they amount to one. */
-    fun currentSet(): InterpreterTier? {
-        val store = ModelStore(getApplication())
-        return tierFor(store.active(prefs)?.fileName, store.translator(prefs)?.fileName, prefs.getString(TRANSLATE_KEY, ""))
-    }
+    /** The Interpreter's set, as Settings and the title chooser left it. */
+    fun currentSet(): InterpreterTier? = Engines.interpreterSet(getApplication(), prefs)
 
-    /** Switches to [tier]: the same three settings the keyboard's Settings page writes, then the models follow. */
+    /**
+     * Switches to [tier]: the Interpreter's own setting, plus the translator for the keyboard's
+     * "Write in" so both use the one the phone was steered to. The keyboard's speech model is untouched.
+     */
     fun useSet(tier: InterpreterTier) {
         val list = ModelStore(getApplication()).listAll()
-        val ears = list.firstOrNull { it.fileName == catalogById(tier.hearing).file } ?: return
         val words = list.firstOrNull { it.fileName == catalogById(tier.translator).file } ?: return
-        prefs.edit().putString(ACTIVE_MODEL_KEY, ears.id).putString(TRANSLATOR_KEY, words.id).putString(TRANSLATE_KEY, tier.pair).apply()
+        prefs.edit().putString(INTERP_SET_KEY, tier.id).putString(TRANSLATOR_KEY, words.id).apply()
         turn = null
         detected = null
         load()
@@ -292,26 +286,7 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
     /** Reads [text] aloud in [lang] with the phone's own voice, if one for that language is installed. */
     fun speak(text: String, lang: String) {
         val app = getApplication<Application>()
-        if (tts == null) {
-            tts = TextToSpeech(app) { result ->
-                ttsReady = result == TextToSpeech.SUCCESS
-                if (ttsReady) sayNow(text, lang) else notice = app.getString(R.string.interp_no_voice, languageName(lang))
-            }
-            return
-        }
-        sayNow(text, lang)
-    }
-
-    private fun sayNow(text: String, lang: String) {
-        val app = getApplication<Application>()
-        val engine = tts ?: return
-        if (!ttsReady) return
-        val r = engine.setLanguage(Locale.forLanguageTag(lang))
-        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-            notice = app.getString(R.string.interp_no_voice, languageName(lang))
-            return
-        }
-        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "turn")
+        Voice.speak(app, text, lang) { missing -> notice = app.getString(R.string.interp_no_voice, languageName(missing)) }
     }
 
     /** Debug builds only: a WAV file in place of the microphone, so the whole path can be tested from a shell. */
@@ -347,8 +322,6 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         Engines.interpreterOpen = false
-        tts?.shutdown()
-        tts = null
         if (listening) CoroutineScope(Dispatchers.IO).launch { try { recorder.stopRecording() } catch (e: Exception) { Log.w(TAG, e) } }
         super.onCleared()
     }

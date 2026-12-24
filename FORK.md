@@ -217,6 +217,18 @@ See `KAIBOARD.md` in the parent project for the plan these came from.
   corner of the screen opens Jargon's settings (the system's back leaves); the title is the pair in
   use and a tap or hold on it offers the other installed sets, switching the same three settings the
   Settings page writes; a held text, heard or translated, goes to the clipboard.
+- **The Interpreter's set is its own setting** (1.3): the keyboard's speech model and the Interpreter's
+  set are chosen separately, so no keyboard choice can leave the Interpreter without models. The
+  keyboard borrows the set's two models only while "Write in" is the set's pair; otherwise it uses the
+  model chosen for dictation. The twin-arrow key is on the strip whenever a complete set is installed,
+  outlined while the keyboard types as heard and filled while it translates; a tap opens a drawer
+  above the strip with full rows (Type as heard, the pair, the languages written in lately, Open the
+  Interpreter), which replaces the cramped labels of the mic's left slide for most people (the slide
+  stays). The readback gets Copy and Speak, and a hold copies it. Settings is three sections:
+  Keyboard (every model that hears, including the ones that can translate speech themselves; I speak;
+  Write in, where the pair is offered "as the Interpreter"), Interpreter (the sets, with the memory
+  steer), and Models on this phone (translators with Get and Remove and no radio, Add a model file).
+  The Translation model and Translator headers are gone.
   The loaded models moved out of the keyboard service into a process-wide `Engines` holder that
   the screen and the service share, so whichever opens first loads and the other finds the models
   there; the service's own logic is unchanged behind delegating properties, and it leaves the

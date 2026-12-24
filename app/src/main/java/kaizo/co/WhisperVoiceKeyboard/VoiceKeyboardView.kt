@@ -38,6 +38,16 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import kaizo.co.WhisperVoiceKeyboard.models.pairLabel
+import kaizo.co.WhisperVoiceKeyboard.models.languageName
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.icons.outlined.SyncAlt
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -175,16 +185,28 @@ class VoiceKeyboardView(private val service: VoiceKeyboardInputMethodService) :
             Column {
                 // the clear headroom: see HEADROOM_MM; transparent, and not touchable (onComputeInsets)
                 Spacer(Modifier.height(mmToDp(HEADROOM_MM)))
+                // the twin-arrow key's drawer: what the keyboard writes, and the door to the Interpreter
+                if (service.drawer) {
+                    Drawer(
+                        items = service.quickLanguages(), current = service.quickLanguageCurrent(), shape = shape, padding = padding,
+                        onPick = { service.drawer = false; service.pickQuickLanguage(it) },
+                        onInterpreter = service::openInterpreter,
+                    )
+                }
                 // the last translation, large: a tap puts it away, the next dictation replaces it
-                service.bigText?.let { text -> BigText(text, shape, padding) { service.bigText = null } }
+                service.bigText?.let { text ->
+                    BigText(text, shape, padding, onDismiss = { service.bigText = null }, onCopy = service::copyBigText, onSpeak = service::speakBigText)
+                }
                 Box {
                     Row(modifier = Modifier
                         .padding(bottom = mmToDp(DEAD_SPACE_MM))
                         .onSizeChanged { stripSize = it }) {
-                        // the door to the Interpreter, and the sign that dictations are being translated
-                        if (service.pairSet) {
+                        // the door to the Interpreter, there whenever a set is installed; filled while the
+                        // keyboard is translating, outlined while it types as heard
+                        if (service.interpreterReady) {
                             InterpreterButton(
-                                onClick = service::openInterpreter,
+                                translating = service.pairSet,
+                                onClick = { service.drawer = !service.drawer },
                                 modifier = Modifier
                                     .padding(padding)
                                     .width(keyWidth)
@@ -273,34 +295,94 @@ class VoiceKeyboardView(private val service: VoiceKeyboardInputMethodService) :
     }
 }
 
-// The last translation, in type large enough to read across a counter. A tap puts it away; the
-// next dictation replaces it.
+// The last translation, in type large enough to read across a counter, with Copy and Speak. A tap
+// puts it away, a hold copies it; the next dictation replaces it.
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BigText(text: String, shape: Shape, padding: Dp, onDismiss: () -> Unit) {
-    Box(
+private fun BigText(text: String, shape: Shape, padding: Dp, onDismiss: () -> Unit, onCopy: () -> Unit, onSpeak: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .padding(padding)
             .clip(shape)
             .background(MaterialTheme.colorScheme.secondaryContainer)
-            .clickable(onClick = onDismiss)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .combinedClickable(onClick = onDismiss, onLongClick = onCopy)
+            .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
     ) {
         Text(
             text, fontSize = 30.sp, lineHeight = 38.sp, maxLines = 5, overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.weight(1f)
+        )
+        Column {
+            IconButton(onClick = onSpeak) { Icon(Icons.Outlined.VolumeUp, stringResource(R.string.interp_speak), tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+            IconButton(onClick = onCopy) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.bigtext_copy), tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+        }
+    }
+}
+
+// The key's drawer: one row for each thing the keyboard can write (as heard, the pair, a language it
+// wrote in lately), the current one marked, and the door to the Interpreter screen.
+@Composable
+private fun Drawer(
+    items: List<Pair<String, String>>, current: String, shape: Shape, padding: Dp,
+    onPick: (String) -> Unit, onInterpreter: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(padding)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(vertical = 4.dp)
+    ) {
+        items.forEach { (code, _) ->
+            val label = when {
+                code.isEmpty() -> stringResource(R.string.drawer_as_heard)
+                code.startsWith("pair:") -> pairLabel(code)
+                else -> stringResource(R.string.drawer_write_in, languageName(code))
+            }
+            DrawerRow(label, selected = code == current, icon = null) { onPick(code) }
+        }
+        DrawerRow(stringResource(R.string.drawer_open_interpreter), selected = false, icon = Icons.Outlined.Groups, onClick = onInterpreter)
+    }
+}
+
+@Composable
+private fun DrawerRow(label: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector?, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Box(Modifier.width(28.dp)) {
+            if (selected) Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            else if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        Text(
+            label, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSecondaryContainer,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
     }
 }
 
-// Twin arrows: "Write in" is a pair, so what is dictated comes out in the other language; a tap
-// opens the Interpreter screen, the only gesture it has.
+// Twin arrows: the door to the Interpreter, there whenever a set is installed. Filled while the
+// keyboard is translating what it hears, outlined while it types as heard; a tap opens the drawer.
 @Composable
 private fun InterpreterButton(
-    onClick: () -> Unit, modifier: Modifier, shape: Shape, contentPadding: PaddingValues,
+    translating: Boolean, onClick: () -> Unit, modifier: Modifier, shape: Shape, contentPadding: PaddingValues,
 ) {
-    Button(onClick = onClick, modifier = modifier, shape = shape, contentPadding = contentPadding) {
-        Icon(Icons.Outlined.SyncAlt, contentDescription = stringResource(R.string.interp_title))
+    if (translating) {
+        Button(onClick = onClick, modifier = modifier, shape = shape, contentPadding = contentPadding) {
+            Icon(Icons.Outlined.SyncAlt, contentDescription = stringResource(R.string.interp_title))
+        }
+    } else {
+        OutlinedButton(onClick = onClick, modifier = modifier, shape = shape, contentPadding = contentPadding) {
+            Icon(Icons.Outlined.SyncAlt, contentDescription = stringResource(R.string.interp_title))
+        }
     }
 }
 

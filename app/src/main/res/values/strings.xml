@@ -88,7 +88,12 @@
     <string name="quick_same">Same</string>
     <string name="translator_header">Translator</string>
     <string name="translate_pair_en_ja">English \u21c4 Japanese</string>
-    <string name="pair_intro">Two models work as one: a speech model that hears both languages and tells them apart, and a translator that writes what it heard in the other one. Pick a set, or tap About for how it works.</string>
+    <string name="pair_intro">Two models work as one: a speech model that hears both languages and tells them apart, and a translator that writes what it heard in the other one. Pick a set, or tap About for how it works. The Interpreter screen uses it, and so does the keyboard whenever Write in is set to the pair, from the twin-arrow key\'s drawer or here.</string>
+    <string name="keyboard_header">Keyboard</string>
+    <string name="keyboard_intro">What the keyboard hears with, which language, and what it writes.</string>
+    <string name="models_header">Models on this phone</string>
+    <string name="translate_pair_as_interpreter">%1$s, as the Interpreter</string>
+    <string name="tier_chosen_note">The Interpreter uses this set now. The keyboard does too whenever Write in is the pair.</string>
     <string name="tier_about">About</string>
     <string name="model_get">Get</string>
     <string name="tier_use">Use it</string>
@@ -129,6 +134,10 @@
     <string name="interp_open_settings">Open Jargon settings</string>
     <string name="interp_try_again">Try again</string>
     <string name="interp_copied">Copied</string>
+    <string name="bigtext_copy">Copy</string>
+    <string name="drawer_as_heard">Type as heard</string>
+    <string name="drawer_write_in">Write in %1$s</string>
+    <string name="drawer_open_interpreter">Open the Interpreter</string>
     <string name="interp_sets_title">Which set</string>
     <string name="interp_sets_more">More in Settings</string>
     <string name="interp_settings_cd">Jargon settings</string>

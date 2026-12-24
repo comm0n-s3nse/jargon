@@ -9,7 +9,9 @@ import kaizo.co.WhisperVoiceKeyboard.R
 import kaizo.co.WhisperVoiceKeyboard.models.ModelEntry
 import kaizo.co.WhisperVoiceKeyboard.models.ModelStore
 import kaizo.co.WhisperVoiceKeyboard.models.TRANSLATE_KEY
-import kaizo.co.WhisperVoiceKeyboard.models.hearsAll
+import kaizo.co.WhisperVoiceKeyboard.models.InterpreterTier
+import kaizo.co.WhisperVoiceKeyboard.models.catalogById
+import kaizo.co.WhisperVoiceKeyboard.models.interpreterSet
 import kaizo.co.WhisperVoiceKeyboard.translate.TranslateSetting
 import kaizo.co.WhisperVoiceKeyboard.tune.Threads
 import kotlinx.coroutines.sync.Mutex
@@ -50,17 +52,26 @@ object Engines {
     fun pair(prefs: SharedPreferences): TranslateSetting.Between? =
         TranslateSetting.parse(prefs.getString(TRANSLATE_KEY, "")) as? TranslateSetting.Between
 
+    /** The Interpreter's set and its pair, from what is installed; null when no set is complete. */
+    fun interpreterSet(context: Context, prefs: SharedPreferences): InterpreterTier? =
+        interpreterSet(prefs, ModelStore(context).listAll().map { it.fileName }.toSet())
+
+    fun interpreterPair(context: Context, prefs: SharedPreferences): TranslateSetting.Between? =
+        interpreterSet(context, prefs)?.let { TranslateSetting.parse(it.pair) as? TranslateSetting.Between }
+
     /**
-     * Loads what a set needs if it is not loaded: the speech model in use, which must hear both sides
-     * of the pair itself, and the translator. [status] gets a line while a load runs. Returns null
-     * when ready, or the reason it is not, for the screen to show.
+     * Loads the Interpreter's set if it is not loaded: the speech model that hears both sides, and the
+     * translator. [status] gets a line while a load runs. Returns null when ready, or the reason it is
+     * not, for the screen to show. The keyboard's own speech model is not consulted: the set is the
+     * Interpreter's, so no keyboard choice can leave it without models.
      */
     suspend fun loadSet(context: Context, prefs: SharedPreferences, status: (String) -> Unit): String? = loadLock.withLock {
         val store = ModelStore(context)
-        val pair = pair(prefs) ?: return@withLock context.getString(R.string.interp_no_pair)
-        val wanted = store.active(prefs) ?: return@withLock context.getString(R.string.interp_no_pair)
-        if (!wanted.hearsAll(listOf(pair.a, pair.b))) return@withLock context.getString(R.string.interp_needs_set)
-        val wantedTranslator = store.translator(prefs) ?: return@withLock context.getString(R.string.interp_needs_set)
+        val files = store.listAll()
+        val set = interpreterSet(prefs, files.map { it.fileName }.toSet())
+            ?: return@withLock context.getString(R.string.interp_needs_set)
+        val wanted = files.first { it.fileName == catalogById(set.hearing).file }
+        val wantedTranslator = files.first { it.fileName == catalogById(set.translator).file }
         val cores = Runtime.getRuntime().availableProcessors()
         try {
             if (speech == null || speechModel?.id != wanted.id) {

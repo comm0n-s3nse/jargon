@@ -184,9 +184,9 @@ private fun MainScreen(
             modifier = Modifier.padding(innerPadding)
         ) {
             // The Interpreter leads the page when a language pair is in use
-            val pair = Engines.pair(sharedPref)
-            if (pair != null && ModelStore(appContext).translator(sharedPref) != null) {
-                item { InterpreterCard(pairLabel(pair.code)) { appContext.startActivity(Intent(appContext, InterpreterActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            val set = Engines.interpreterSet(appContext, sharedPref)
+            if (set != null) {
+                item { InterpreterCard(pairLabel(set.pair)) { appContext.startActivity(Intent(appContext, InterpreterActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             }
             // Setup shows only what still needs doing, and disappears once all of it is done.
             // About then leads the page, followed by the system keyboard list.

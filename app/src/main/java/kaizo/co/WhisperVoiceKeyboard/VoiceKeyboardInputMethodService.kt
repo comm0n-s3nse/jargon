@@ -17,6 +17,10 @@ import kaizo.co.WhisperVoiceKeyboard.models.ACTIVE_MODEL_KEY
 import kaizo.co.WhisperVoiceKeyboard.engine.WhisperEngine
 import kaizo.co.WhisperVoiceKeyboard.engine.SpeechEngine
 import kaizo.co.WhisperVoiceKeyboard.engine.Engines
+import kaizo.co.WhisperVoiceKeyboard.models.catalogById
+import kaizo.co.WhisperVoiceKeyboard.models.interpreterSet
+import kaizo.co.WhisperVoiceKeyboard.models.languageName
+import kaizo.co.WhisperVoiceKeyboard.translate.Voice
 import kaizo.co.WhisperVoiceKeyboard.models.PAIR_EN_JA
 import kaizo.co.WhisperVoiceKeyboard.translate.TranslateSetting
 import kaizo.co.WhisperVoiceKeyboard.translate.Translator
@@ -133,6 +137,7 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
             runEdit = null
         }
         // picks up a model or "Auto" chosen in settings while the service is already running
+        drawer = false
         scope.launch { if (!isRecording) prepare() }
     }
 
@@ -297,7 +302,10 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     var isRecording by mutableStateOf(false)
     var micLevel by mutableStateOf(0f) // how loud the mic is right now, 0 to 1, for the level bars
     var enterHint by mutableStateOf(true) // the small gear on the enter key (Appearance)
-    var pairSet by mutableStateOf(false) // "Write in" is a language pair: the strip shows the Interpreter key
+    var pairSet by mutableStateOf(false) // "Write in" is a language pair: the keyboard is translating what it hears
+    var interpreterReady by mutableStateOf(false) // a set is installed: the strip shows the twin-arrow key
+    var drawer by mutableStateOf(false) // the key's drawer is open above the strip
+    private var bigTextLang: String? = null // the language of [bigText], for reading it aloud
     private var prefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
         private set
     private var modelsPath: File? = null
@@ -485,7 +493,13 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         Log.d(LOG_TAG, "prepare: pair=$pairSet loaded=${loadedModel?.id} translator=${translatorModel?.id} busy=$busy")
         if (busy) return
         val store = ModelStore(application)
-        val wanted = store.active(prefs)
+        val everything = store.listAll()
+        val set = interpreterSet(prefs, everything.map { it.fileName }.toSet())
+        interpreterReady = set != null
+        // "Write in" on the Interpreter's pair: the keyboard borrows the set's two models for the
+        // duration; otherwise it uses the speech model chosen for dictation
+        val borrowing = set != null && translateSetting().let { it is TranslateSetting.Between && it.code == set.pair }
+        val wanted = (if (borrowing) everything.firstOrNull { it.fileName == catalogById(set!!.hearing).file } else null) ?: store.active(prefs)
         if (wanted == null) {
             // a copy that shipped without a model, before the first download: the key says what to do
             engine?.release()
@@ -498,7 +512,7 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         if (statusText == getString(R.string.no_model_hint)) statusText = null
         val needsLoad = engine == null || loadedModel?.id != wanted.id
         val userKey = application.getString(R.string.num_threads)
-        val installedTranslator = store.translator(prefs)
+        val installedTranslator = (if (borrowing) everything.firstOrNull { it.fileName == catalogById(set!!.translator).file } else null) ?: store.translator(prefs)
         translatorAvailable = installedTranslator != null
         val wantedTranslator = installedTranslator?.takeIf { translateSetting() !is TranslateSetting.Off }
         val needsTranslator = wantedTranslator?.id != translatorModel?.id
@@ -676,6 +690,7 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
             is TranslateSetting.Between -> setting.targetFor(spokenLang, text)
         } ?: return null
         val marksLang = spokenLang ?: "en"
+        bigTextLang = target
         val source = SpokenText.punctuation(text, capitalize = true, lang = marksLang).text
         val before = statusText
         statusText = getString(R.string.translating)
@@ -1288,9 +1303,29 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** The Interpreter screen, from the twin-arrow key: the same pair and models as the keyboard. */
+    /** The Interpreter screen, from the twin-arrow key's drawer: the same pair and models as the keyboard. */
     fun openInterpreter() {
+        drawer = false
         startActivity(Intent(this, InterpreterActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** The readback's text to the clipboard; Android 13 and later show their own "Copied". */
+    fun copyBigText() {
+        val text = bigText ?: return
+        try {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("Jargon", text))
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) showNotice(getString(R.string.interp_copied))
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, e)
+        }
+    }
+
+    /** The readback read aloud in its language by the phone's own voice. */
+    fun speakBigText() {
+        val text = bigText ?: return
+        val lang = bigTextLang ?: return
+        Voice.speak(this, text, lang) { missing -> showNotice(getString(R.string.interp_no_voice, languageName(missing))) }
     }
 
     fun enter() {

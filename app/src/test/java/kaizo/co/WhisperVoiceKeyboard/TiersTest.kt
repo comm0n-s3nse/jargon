@@ -5,6 +5,7 @@ import kaizo.co.WhisperVoiceKeyboard.models.PAIR_EN_JA
 import kaizo.co.WhisperVoiceKeyboard.models.TIERS
 import kaizo.co.WhisperVoiceKeyboard.models.TierFit
 import kaizo.co.WhisperVoiceKeyboard.models.fitOn
+import kaizo.co.WhisperVoiceKeyboard.models.interpreterSet
 import kaizo.co.WhisperVoiceKeyboard.models.recommendedOn
 import kaizo.co.WhisperVoiceKeyboard.models.recommendedTier
 import kaizo.co.WhisperVoiceKeyboard.models.soldGb
@@ -76,6 +77,20 @@ class TiersTest {
         assertEquals(3, soldGb(2_900_000L * 1024))
         assertEquals(8, soldGb(8L shl 30)) // exactly 8 GiB stays 8
         assertEquals(47, soldGb(93L shl 29)) // 46.5 GiB, past the list: the next GiB
+    }
+
+    @Test
+    fun theInterpreterUsesItsChosenSetWhenComplete_elseTheFirstCompleteOne() {
+        val nano = CATALOG.first { it.id == "cohere-transcribe-nano" }.file
+        val small = CATALOG.first { it.id == "plamo-3-translate-0.8b" }.file
+        val big = CATALOG.first { it.id == "plamo-3-translate-2b" }.file
+        assertNull(interpreterSet("en-ja-high", setOf(nano))) // a translator is missing: no set at all
+        assertNull(interpreterSet(null, setOf(small, big))) // the speech model is missing
+        assertEquals("en-ja-mid", interpreterSet(null, setOf(nano, small))?.id) // nothing chosen: the first complete set
+        assertEquals("en-ja-mid", interpreterSet("en-ja-high", setOf(nano, small))?.id) // the chosen one is incomplete
+        assertEquals("en-ja-high", interpreterSet("en-ja-high", setOf(nano, small, big))?.id)
+        assertEquals("en-ja-mid", interpreterSet("en-ja-mid", setOf(nano, small, big))?.id)
+        assertEquals("en-ja-mid", interpreterSet("no-such-set", setOf(nano, small, big))?.id)
     }
 
     @Test
