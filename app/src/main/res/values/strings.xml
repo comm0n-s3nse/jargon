@@ -88,14 +88,13 @@
     <string name="quick_same">Same</string>
     <string name="translator_header">Translator</string>
     <string name="translate_pair_en_ja">English \u21c4 Japanese</string>
-    <string name="pair_intro">Two models work as one: a speech model that hears both languages and tells them apart, and a translator that writes what it heard in the other one. Pick a pair. The phone is steered to the quality it has room for; Quality shows the others. The Interpreter screen uses the pair, and so does the keyboard whenever Write in is set to it.</string>
+    <string name="pair_intro">A custom combination of AI models enables live translation, face to face, with speech. Pick a pair; the phone is steered to the quality it has room for.</string>
     <string name="speech_models_header">Speech models</string>
     <string name="translators_header">Translators</string>
     <string name="downloads_title">Downloads</string>
-    <string name="downloads_summary">%1$d files, %2$s. Sizes, and removing.</string>
+    <string name="downloads_summary">%1$d files, %2$s</string>
     <string name="quality_button">Quality</string>
     <string name="quality_title">Quality · %1$s</string>
-    <string name="quality_intro">The set this phone is steered to is marked Recommended. A phone with more memory can take the higher one; a 2027 phone will not notice the difference.</string>
     <string name="quality_not_downloaded">Not downloaded: %1$s</string>
     <string name="pair_needs_download">Not downloaded yet. %1$s: %2$s.</string>
     <string name="remove_title">Remove %1$s?</string>
@@ -111,7 +110,7 @@
     <string name="tier_use">Use it</string>
     <string name="tier_close">Close</string>
     <string name="tier_how">1. %1$s listens. It hears both languages and works out which one is being spoken, so nobody has to pick a side.\n\n2. %2$s writes what was said in the other language.\n\nBoth run on the phone; nothing you say is sent anywhere.</string>
-    <string name="tier_facts">Downloads: %1$s. Needs about %2$s of memory while both run.</string>
+    <string name="tier_facts">Downloads: %1$s. Needs %2$s of memory while both run.</string>
     <string name="tier_have_one">You already have %1$s, so only the other one is downloaded.</string>
     <string name="tier_recommended">Recommended for this phone</string>
     <string name="tier_recommended_long">Recommended for this phone: with %1$d GB of memory it has room for both models beside your other apps.</string>
@@ -127,7 +126,7 @@
     <string name="interp_title">Interpreter</string>
     <string name="back">Back</string>
     <string name="interp_shortcut_long">Open the Interpreter</string>
-    <string name="interp_home_summary">%1$s: talk across a counter, in large type, or face to face</string>
+    <string name="interp_home_summary">%1$s · live translation, face to face, with speech</string>
     <string name="interp_open">Open</string>
     <string name="interp_face">Face to face</string>
     <string name="interp_face_done">One screen</string>

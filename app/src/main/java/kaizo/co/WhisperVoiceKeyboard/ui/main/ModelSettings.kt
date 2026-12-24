@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import kaizo.co.WhisperVoiceKeyboard.R
 import kaizo.co.WhisperVoiceKeyboard.models.ACTIVE_MODEL_KEY
 import kaizo.co.WhisperVoiceKeyboard.models.CATALOG
@@ -93,6 +94,10 @@ import kotlinx.coroutines.launch
 // A text button keeps 12dp of padding inside its edges, which left Download and Remove about 2 mm
 // short of the plain "built-in" label above them. Dropping the end padding lines their text up.
 private val FlushEnd = PaddingValues(start = 12.dp, top = 8.dp, end = 0.dp, bottom = 8.dp)
+
+// The About and Quality dialogs carry a paragraph each; the platform's dialog width (about 63% of
+// the screen) wrapped them tight. Will measured 43 mm and asked for 47 to 48 on a 68 mm screen.
+private const val DIALOG_WIDTH = 0.71f
 
 /**
  * Which speech model the keyboard runs: the recommended ones (installed or downloadable), any the
@@ -568,10 +573,11 @@ fun ModelSettings(manage: Boolean = false, onManage: () -> Unit = {}) {
     qualityFor?.let { pair ->
         AlertDialog(
             onDismissRequest = { qualityFor = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier.fillMaxWidth(DIALOG_WIDTH),
             title = { Text(stringResource(R.string.quality_title, pairLabel(pair))) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.quality_intro), fontSize = 14.sp)
                     TIERS.filter { it.pair == pair }.forEach { t ->
                         val missing = t.parts.filter { installed[it.file] == null }
                         val fit = t.fitOn(phoneGb)
@@ -706,6 +712,8 @@ fun ModelSettings(manage: Boolean = false, onManage: () -> Unit = {}) {
         val chosen = currentTier?.id == t.id
         AlertDialog(
             onDismissRequest = { tierInfo = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier.fillMaxWidth(DIALOG_WIDTH),
             title = { Text("${t.name} · ${pairLabel(t.pair)}") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {

@@ -57,6 +57,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -599,15 +608,34 @@ private fun UpdateCheckItem(prefs: android.content.SharedPreferences) {
     }
 }
 
+// The Interpreter leads the page in a tinted card: set apart from the settings rows below without
+// shouting (a solid button read as too much on the design canvas).
 @Composable
 private fun InterpreterCard(pair: String, onOpen: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.interp_title)) },
-        leadingContent = { Icon(Icons.Outlined.Translate, null) },
-        supportingContent = { Text(stringResource(R.string.interp_home_summary, pair)) },
-        trailingContent = { TextButton(onClick = onOpen) { Text(stringResource(R.string.interp_open)) } },
-        modifier = Modifier.clickable(onClick = onOpen)
-    )
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clickable(onClick = onOpen)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+            ) {
+                Icon(Icons.Outlined.Translate, null, tint = MaterialTheme.colorScheme.onPrimary)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(stringResource(R.string.interp_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(stringResource(R.string.interp_home_summary, pair), fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            FilledTonalButton(onClick = onOpen) { Text(stringResource(R.string.interp_open)) }
+        }
+    }
 }
 
 @Composable
