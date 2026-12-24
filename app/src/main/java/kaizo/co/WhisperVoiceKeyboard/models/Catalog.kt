@@ -22,6 +22,8 @@ data class CatalogModel(
     val engine: ModelEngine = ModelEngine.WHISPER_CPP, // which engine runs this file
     val translates: Boolean = false, // listed under "Translation model": it writes in a language you choose
     val recommended: Boolean = false, // the one to get, for a phone with the room: said so in its row
+    val recommendedFromGb: Int = 0, // recommended only on a phone sold with at least this much memory
+    val recommendedBelowGb: Int = Int.MAX_VALUE, // and with less than this: the lighter pick below, the better one above
     val hidden: Boolean = false, // not a speech model: never listed or selectable, fetched when a setting needs it
     val languages: List<String> = emptyList(), // what it listens to, for a file whose header does not say
     val translator: Boolean = false, // not a speech model: the text model that translates what one heard
@@ -36,6 +38,9 @@ private const val HF = "https://huggingface.co"
 private const val CANARY_RAM_MB = 1250
 // peak resident memory of transcribe.cpp's CLI on a OnePlus 15, 7.5 s clip, Q8_0, 4 threads
 private const val CANARY_180M_RAM_MB = 390
+// Parakeet Redux: fresh app process peak 657 MB with only this model loaded, less the app's ~260 MB
+// (build 51, 2026-12-24). The packed file stays resident beside the unpacked planes, so more than its size.
+private const val REDUX_RAM_MB = 400
 // peak resident memory of parakeet.cpp's CLI on a OnePlus 15, 6.8 s clip, Q8_0, 4 threads: 953 MB
 private const val PARAKEET_JA_RAM_MB = 950
 // peak resident memory of the app process on a ThinkPhone with only this model loaded, 4 to 12 s clips,
@@ -101,8 +106,9 @@ val CATALOG = listOf(
         summary = "English and 4 European languages",
         about = "The small Canary: listens in English, German, Spanish or French and can translate " +
             "between them. On a 2025 phone it finished a minute of dictation half a second after " +
-            "the stop, with cleaner text than Whisper Tiny. The one to get if your phone has the room.",
-        recommended = true,
+            "the stop, with cleaner text than Whisper Tiny. The pick for a phone with less than 6 GB " +
+            "of memory; from 6 GB, Cohere Transcribe 2.0 Nano hears more languages and makes fewer mistakes.",
+        recommended = true, recommendedBelowGb = 6,
         credit = "Canary-180M-Flash by NVIDIA, CC BY 4.0, converted for transcribe.cpp by handy-computer.",
         url = "$HF/handy-computer/canary-180m-flash-gguf/resolve/main/canary-180m-flash-Q8_0.gguf",
         sha256 = "f942ab746040b531a29ab78ca3afc8dc9564efd8e4c942b5541e53644be9c408",
@@ -150,13 +156,34 @@ val CATALOG = listOf(
             "120 clips of Tokyo and Hokkaido street interviews it heard Japanese better than the Japanese-only " +
             "Parakeet, and nearly as well as the best Japanese model we tried, in two thirds of the time. " +
             "English came out word for word on our test clips. An eight-second sentence took 0.8 s on a " +
-            "2022 phone, and it loads in a blink.",
+            "2022 phone, and it loads in a blink. On read English it makes a third fewer word errors than " +
+            "Canary 180M (4.1% against 6.0% on FLEURS, handy-computer's verified figures), so it is the " +
+            "pick for a phone with 6 GB of memory or more.",
+        recommended = true, recommendedFromGb = 6,
         credit = "Cohere Transcribe 2.0 Nano by Cohere, Apache 2.0, converted for transcribe.cpp by handy-computer.",
         url = "$HF/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/main/cohere-transcribe-2.0-nano-Q8_0.gguf",
         sha256 = "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
         sizeBytes = 527_797_280,
         note = "Needs a phone from about 2019 or newer.",
         engine = ModelEngine.TRANSCRIBE_CPP,
+    ),
+    CatalogModel(
+        id = "parakeet-redux", name = "Parakeet Redux", by = "Moondream",
+        file = "redux-packed.gguf", ramMb = REDUX_RAM_MB,
+        summary = "English and 24 more European languages in 213 MB; Portuguese and Slovene among them",
+        // measured in the speech model pass of 2026-12-24 (kaiboard-out/bench/ears-pass-2026-12-24)
+        about = "Moondream's compact remake of NVIDIA's Parakeet 0.6B v3: the same 25 European languages " +
+            "in a 213 MB file, with the encoder stored as three-valued weights. On our test phone it heard " +
+            "a four-second English sentence in 0.36 s, as quick as Cohere Nano, and got Portuguese right; " +
+            "parakeet.cpp reports 2.0% word errors on 100 LibriSpeech sentences. It is not validated " +
+            "against NVIDIA's own runtime, and it does not hear Japanese.",
+        credit = "Parakeet Redux by Moondream, from Parakeet TDT 0.6B v3 by NVIDIA, CC BY 4.0; converted and packed for parakeet.cpp by mudler.",
+        url = "$HF/mudler/parakeet-cpp-gguf/resolve/main/redux-packed.gguf",
+        sha256 = "574614b9a4d9f72ab202877a7ad6a1f4bf819dd1d27b9d42dfe8cd429fcebdd5",
+        sizeBytes = 213_319_296,
+        note = "Needs a phone from about 2019 or newer.",
+        engine = ModelEngine.PARAKEET_CPP,
+        languages = listOf("bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"),
     ),
     CatalogModel(
         id = "plamo-3-translate-2b", name = "PLaMo 3 Translate 2B", by = "Preferred Networks",

@@ -57,6 +57,10 @@ class CatalogTest {
         for (m in CATALOG) assertEquals(m.translator, m.engine == ModelEngine.LLAMA_CPP)
         assertEquals(listOf("ja"), CATALOG.first { it.id == "parakeet-ja" }.languages)
         assertEquals(ModelEngine.TRANSCRIBE_CPP, CATALOG.first { it.id == "canary-1b" }.engine)
+        val redux = CATALOG.first { it.id == "parakeet-redux" }
+        assertEquals(ModelEngine.PARAKEET_CPP, redux.engine)
+        assertTrue(redux.languages.containsAll(listOf("en", "pt", "sl")))
+        assertFalse(redux.languages.contains("ja"))
         // a .bin is whisper.cpp's and a .gguf never is
         for (m in CATALOG) assertEquals(m.file.endsWith(".bin"), m.engine == ModelEngine.WHISPER_CPP)
     }

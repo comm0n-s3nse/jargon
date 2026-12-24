@@ -108,7 +108,8 @@ fun recommendedTier(pair: String, phoneGb: Int): InterpreterTier? {
  */
 fun CatalogModel.recommendedOn(phoneGb: Int): Boolean {
     val sets = TIERS.filter { it.translator == id }
-    return if (sets.isEmpty()) recommended else sets.map { it.pair }.distinct().any { recommendedTier(it, phoneGb)?.translator == id }
+    return if (sets.isEmpty()) recommended && phoneGb >= recommendedFromGb && phoneGb < recommendedBelowGb
+    else sets.map { it.pair }.distinct().any { recommendedTier(it, phoneGb)?.translator == id }
 }
 
 // the sizes phones are sold in

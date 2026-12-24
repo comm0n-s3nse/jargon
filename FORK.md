@@ -248,6 +248,15 @@ See `KAIBOARD.md` in the parent project for the plan these came from.
   Debug builds take a WAV in place of the microphone:
   `am start -n <pkg>/kaizo.co.WhisperVoiceKeyboard.InterpreterActivity --es wav /path/clip.wav`.
 
+- **Speech model pass of 2026-12-24** (kaiboard-out/bench/ears-pass-2026-12-24): transcribe.cpp's own
+  verified catalog, the Open ASR leaderboard snapshot and December's releases, then timings on the test
+  phone. Cohere Transcribe 2.0 Nano is the best small model for English too (FLEURS en 4.05% against
+  Canary 180M's 5.98%), so it is the recommended speech model on phones with 6 GB or more; Canary 180M
+  stays the pick below that. Parakeet Redux (Moondream, 213 MB, 25 European languages, Portuguese and
+  Slovene included, CC-BY-4.0, not NeMo-validated) joins the catalog: 0.36 s for a 4 s English sentence
+  on the test phone through parakeet.cpp. A catalog model can now carry the memory range it is
+  recommended for (`recommendedFromGb`, `recommendedBelowGb`).
+
 ## Building
 
 Submodules: `git submodule update --init whisper.cpp parakeet.cpp transcribe.cpp`, then
