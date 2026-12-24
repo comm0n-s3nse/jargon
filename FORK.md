@@ -228,7 +228,12 @@ See `KAIBOARD.md` in the parent project for the plan these came from.
   Keyboard (every model that hears, including the ones that can translate speech themselves; I speak;
   Write in, where the pair is offered "as the Interpreter"), Interpreter (the sets, with the memory
   steer), and Models on this phone (translators with Get and Remove and no radio, Add a model file).
-  The Translation model and Translator headers are gone.
+  The Translation model and Translator headers are gone. Reworked again the same night on Will's
+  review: the Interpreter section is one row per language pair (the phone is steered to the quality
+  it has room for; a Quality button shows the pair's sets with the steer, About and Get), ready for
+  more pairs; the files live on a Downloads page of their own (every model with its size, Remove
+  behind an "are you sure", the translators to get, Add a model file), reached from one row that
+  totals them; and the speaker buttons turn into a stop button while the voice is talking.
   The loaded models moved out of the keyboard service into a process-wide `Engines` holder that
   the screen and the service share, so whichever opens first loads and the other finds the models
   there; the service's own logic is unchanged behind delegating properties, and it leaves the

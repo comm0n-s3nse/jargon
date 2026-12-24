@@ -76,6 +76,9 @@ class CatalogTest {
         assertEquals("~1.5 GB RAM", ramLabel(1500))
         assertEquals("347 MB", downloadSizeLabel(347_357_184))
         assertEquals("190 MB", downloadSizeLabel(190_085_487))
+        assertEquals("1.7 GB", downloadSizeLabel(1_698_577_120)) // a gigabyte and up reads in GB
+        assertEquals("2.5 GB", downloadSizeLabel(2_497_281_120))
+        assertEquals("999 MB", downloadSizeLabel(999_400_000))
     }
 
     @Test

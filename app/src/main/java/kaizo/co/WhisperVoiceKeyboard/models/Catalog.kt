@@ -231,4 +231,5 @@ fun ramLabel(mb: Int): String =
     if (mb >= 1000) "~${(mb / 100) / 10.0} GB RAM".replace(".0 GB", " GB") else "~$mb MB RAM"
 
 /** "190 MB": download sizes use decimal megabytes, the way download pages do. */
-fun downloadSizeLabel(bytes: Long): String = "${(bytes + 500_000) / 1_000_000} MB"
+fun downloadSizeLabel(bytes: Long): String =
+    if (bytes >= 1_000_000_000) "%.1f GB".format(java.util.Locale.ROOT, bytes / 1_000_000_000.0) else "${(bytes + 500_000) / 1_000_000} MB"

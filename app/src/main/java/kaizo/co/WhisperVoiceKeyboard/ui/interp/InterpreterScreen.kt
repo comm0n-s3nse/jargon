@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledIconButton
@@ -66,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import kaizo.co.WhisperVoiceKeyboard.R
 import kaizo.co.WhisperVoiceKeyboard.models.languageName
 import kaizo.co.WhisperVoiceKeyboard.models.pairLabel
+import kaizo.co.WhisperVoiceKeyboard.translate.Voice
 import kaizo.co.WhisperVoiceKeyboard.ui.interp.InterpreterSession.Side
 import kaizo.co.WhisperVoiceKeyboard.ui.interp.InterpreterSession.Turn
 import kotlinx.coroutines.delay
@@ -266,9 +268,7 @@ private fun TurnView(s: InterpreterSession, turn: Turn, modifier: Modifier) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             val translation = turn.translation
             val target = turn.target
-            IconButton(onClick = { if (translation != null && target != null) s.speak(translation, target) }, enabled = translation != null && target != null) {
-                Icon(Icons.Outlined.VolumeUp, stringResource(R.string.interp_speak))
-            }
+            SpeakButton(enabled = translation != null && target != null) { if (translation != null && target != null) s.speak(translation, target) }
             TextButton(onClick = s::scrap) { Text(stringResource(R.string.interp_scrap)) }
             TextButton(onClick = { fixing = true }, enabled = !s.busy) {
                 Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
@@ -307,6 +307,16 @@ private fun Landing(turn: Turn, status: String?, big: TextUnit, onHold: (String)
         } else {
             Text(status ?: "…", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** A speaker that reads the translation; while the voice talks it is a stop button instead. */
+@Composable
+private fun SpeakButton(enabled: Boolean, onSpeak: () -> Unit) {
+    if (Voice.speaking) {
+        IconButton(onClick = Voice::stop) { Icon(Icons.Outlined.StopCircle, stringResource(R.string.interp_stop_speaking), tint = MaterialTheme.colorScheme.error) }
+    } else {
+        IconButton(onClick = onSpeak, enabled = enabled) { Icon(Icons.Outlined.VolumeUp, stringResource(R.string.interp_speak)) }
     }
 }
 
@@ -395,9 +405,7 @@ private fun Half(s: InterpreterSession, lang: String, side: Side) {
                 listening = active, level = s.level,
                 enabled = s.ready && !s.busy && (!s.listening || active), size = 72.dp
             ) { s.toggle(side) }
-            if (readable != null) {
-                IconButton(onClick = { s.speak(readable, lang) }) { Icon(Icons.Outlined.VolumeUp, stringResource(R.string.interp_speak)) }
-            }
+            if (readable != null) SpeakButton(enabled = true) { s.speak(readable, lang) }
         }
     }
 }

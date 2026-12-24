@@ -106,6 +106,12 @@ fun MainScreen(viewModel: MainScreenViewModel) {
         VocabularyScreen(onBack = { showVocabulary = false })
         return
     }
+    var showDownloads by remember { mutableStateOf(false) }
+    if (showDownloads) {
+        BackHandler { showDownloads = false }
+        DownloadsScreen(onBack = { showDownloads = false })
+        return
+    }
     MainScreen(
         canTranscribe = viewModel.canTranscribe,
         isRecording = viewModel.isRecording,
@@ -115,6 +121,7 @@ fun MainScreen(viewModel: MainScreenViewModel) {
         onAboutTapped = { showAbout = true },
         onAppearanceTapped = { showAppearance = true },
         onVocabularyTapped = { showVocabulary = true },
+        onDownloadsTapped = { showDownloads = true },
     )
 }
 
@@ -129,6 +136,7 @@ private fun MainScreen(
     onAboutTapped: () -> Unit,
     onAppearanceTapped: () -> Unit,
     onVocabularyTapped: () -> Unit,
+    onDownloadsTapped: () -> Unit,
 ) {
     val sharedPref = LocalContext.current.getSharedPreferences(
         stringResource(R.string.preference_file_key), Context.MODE_PRIVATE
@@ -197,7 +205,7 @@ private fun MainScreen(
             if (showTutorial) item { TutorialButton(enabled = setup.keyboardEnabled && setup.micGranted) }
             item { AboutButton(onAboutTapped, update) }
             if (setup.keyboardEnabled) item { InputMethodButton(enabled = true) }
-            item { ModelSettings() }
+            item { ModelSettings(onManage = onDownloadsTapped) }
             item { SectionHeader(stringResource(R.string.behavior_header)) }
             item {
                 ListItem(

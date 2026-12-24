@@ -8,6 +8,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.automirrored.outlined.NavigateNext
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,7 +99,7 @@ private val FlushEnd = PaddingValues(start = 12.dp, top = 8.dp, end = 0.dp, bott
  * user added by hand, the spoken language, and adding a file.
  */
 @Composable
-fun ModelSettings() {
+fun ModelSettings(manage: Boolean = false, onManage: () -> Unit = {}) {
     val context = LocalContext.current
     val phoneGb = remember { phoneMemoryGb(context) } // as sold: 8 for a phone that reports 7.1 GiB
     val prefs = remember {
@@ -126,6 +136,9 @@ fun ModelSettings() {
     // a set of two models for a pair: the explanation, then its internet question
     var tierInfo by remember { mutableStateOf<InterpreterTier?>(null) }
     var confirmTierNet by remember { mutableStateOf<InterpreterTier?>(null) }
+    // a pair's qualities, and the question before a file is removed
+    var qualityFor by remember { mutableStateOf<String?>(null) }
+    var confirmRemove by remember { mutableStateOf<ModelEntry?>(null) }
     // what to show on a model's row while it downloads, or after it failed
     var rowText by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var busy by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -267,7 +280,8 @@ fun ModelSettings() {
     fun header(text: Int) = headerText(stringResource(text))
 
     Column {
-        // one recommended model, installed or not
+        // one recommended model, installed or not. In the Keyboard list a row selects; on the Downloads
+        // screen it shows the file's size and removes it (after a question).
         @Composable
         fun catalogRow(c: CatalogModel, selectable: Boolean = true, translatorRow: Boolean = false) {
             val entry = installed[c.file]
@@ -278,22 +292,28 @@ fun ModelSettings() {
                     headlineContent = { Text(headline) },
                     supportingContent = {
                         Text(
-                            if (supported) (if (c.recommendedOn(phoneGb)) stringResource(R.string.model_recommended) + " · " else "") + "${ramLabel(c.ramMb)} · ${c.summary}"
-                            else stringResource(R.string.model_unsupported)
+                            when {
+                                !supported -> stringResource(R.string.model_unsupported)
+                                manage -> "${downloadSizeLabel(entry.sizeBytes)} · ${c.summary}"
+                                else -> (if (c.recommendedOn(phoneGb)) stringResource(R.string.model_recommended) + " · " else "") + "${ramLabel(c.ramMb)} · ${c.summary}"
+                            }
                         )
                     },
                     leadingContent = {
-                        if (selectable && !translatorRow) RadioButton(selected = entry.id == active?.id, onClick = null)
-                        else Icon(Icons.Outlined.Translate, null)
+                        when {
+                            selectable && !translatorRow && !manage -> RadioButton(selected = entry.id == active?.id, onClick = null)
+                            translatorRow -> Icon(Icons.Outlined.Translate, null)
+                            else -> Icon(Icons.Outlined.Mic, null)
+                        }
                     },
                     trailingContent = {
                         if (entry.builtIn) {
                             Text(stringResource(R.string.model_built_in), fontSize = 14.sp)
-                        } else {
-                            TextButton(onClick = { remove(entry) }, contentPadding = FlushEnd) { Text(stringResource(R.string.model_remove)) }
+                        } else if (manage) {
+                            TextButton(onClick = { confirmRemove = entry }, contentPadding = FlushEnd) { Text(stringResource(R.string.model_remove)) }
                         }
                     },
-                    modifier = Modifier.clickable(enabled = supported && selectable && !translatorRow) { select(entry) }
+                    modifier = Modifier.clickable(enabled = supported && selectable && !translatorRow && !manage) { select(entry) }
                 )
             } else {
                 ListItem(
@@ -303,6 +323,7 @@ fun ModelSettings() {
                             rowText[c.id] ?: when {
                                 !c.downloadable -> c.summary
                                 !supported -> stringResource(R.string.model_unsupported)
+                                manage -> "${downloadSizeLabel(c.sizeBytes)} · ${c.summary}"
                                 else -> (if (c.recommendedOn(phoneGb)) stringResource(R.string.model_recommended) + " · " else "") + "${ramLabel(c.ramMb)} · ${c.summary}"
                             }
                         )
@@ -331,42 +352,36 @@ fun ModelSettings() {
             }
         }
 
-        header(R.string.keyboard_header)
-        Text(
-            stringResource(R.string.keyboard_intro),
-            fontSize = 14.sp,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
-        )
-        CATALOG.filter { !it.hidden && !it.translator }.forEach { catalogRow(it) }
-
         // models added by hand that are not one of the recommended ones
-        models.filter { catalogFor(it.fileName) == null }.forEach { model ->
-            val supported = store.runnable(model)
-            ListItem(
-                headlineContent = { Text(model.label) },
-                supportingContent = {
-                    Text(
-                        "${model.sizeBytes shr 20} MB · " + when {
-                            !supported -> stringResource(R.string.model_unsupported)
-                            model.engine == ModelEngine.PARAKEET_CPP -> stringResource(R.string.model_parakeet)
-                            model.engine == ModelEngine.TRANSCRIBE_CPP ->
-                                model.arch?.replaceFirstChar { it.uppercase() } ?: "GGUF"
-                            model.englishOnly -> stringResource(R.string.model_english_only)
-                            else -> stringResource(R.string.model_multilingual)
+        @Composable
+        fun handAddedRows() {
+            models.filter { catalogFor(it.fileName) == null }.forEach { model ->
+                val supported = store.runnable(model)
+                ListItem(
+                    headlineContent = { Text(model.label) },
+                    supportingContent = {
+                        Text(
+                            "${downloadSizeLabel(model.sizeBytes)} · " + when {
+                                !supported -> stringResource(R.string.model_unsupported)
+                                model.engine == ModelEngine.PARAKEET_CPP -> stringResource(R.string.model_parakeet)
+                                model.engine == ModelEngine.TRANSCRIBE_CPP ->
+                                    model.arch?.replaceFirstChar { it.uppercase() } ?: "GGUF"
+                                model.englishOnly -> stringResource(R.string.model_english_only)
+                                else -> stringResource(R.string.model_multilingual)
+                            }
+                        )
+                    },
+                    leadingContent = { if (manage) Icon(Icons.Outlined.Mic, null) else RadioButton(selected = model.id == active?.id, onClick = null) },
+                    trailingContent = {
+                        if (manage && !model.builtIn) {
+                            TextButton(onClick = { confirmRemove = model }, contentPadding = FlushEnd) { Text(stringResource(R.string.model_remove)) }
                         }
-                    )
-                },
-                leadingContent = { RadioButton(selected = model.id == active?.id, onClick = null) },
-                trailingContent = {
-                    if (!model.builtIn) {
-                        TextButton(onClick = { remove(model) }, contentPadding = FlushEnd) { Text(stringResource(R.string.model_remove)) }
-                    }
-                },
-                modifier = Modifier.clickable(enabled = supported) { select(model) }
-            )
+                    },
+                    modifier = Modifier.clickable(enabled = supported && !manage) { select(model) }
+                )
+            }
         }
 
-        // the language rows need a model to describe; none is installed on a fresh unbundled copy
         @Composable
         fun languageRows() {
         if (active != null) {
@@ -459,76 +474,151 @@ fun ModelSettings() {
             }
         }
         }
-        languageRows()
 
-        // Two models chosen as one, for talking across a pair: each pair's tiers, then the parts below
+        // One row per language pair. The phone is steered to the quality it has room for; Quality
+        // shows the others. A pair with nothing downloaded offers its recommended set.
         @Composable
-        fun tierRow(t: InterpreterTier) {
-            val parts = t.parts
-            val missing = parts.filter { installed[it.file] == null }
+        fun pairRow(pair: String) {
+            val tiers = TIERS.filter { it.pair == pair }
+            val complete = tiers.filter { t -> t.parts.all { installed[it.file] != null } }
+            val chosen = currentTier?.takeIf { it.pair == pair }
+            val suggested = recommendedTier(pair, phoneGb) ?: tiers.first()
+            val best = chosen ?: complete.firstOrNull { it.id == suggested.id } ?: complete.firstOrNull()
             val supported = CpuFeatures.supportsGguf()
-            val progress = parts.firstNotNullOfOrNull { p -> rowText[p.id]?.let { "${p.name}: $it" } }
-            // how it sits on this phone: the set steered to says so, a tight or too-big one warns
-            val fit = t.fitOn(phoneGb)
-            val recommended = fit == TierFit.FINE && recommendedTier(t.pair, phoneGb)?.id == t.id
+            val progress = tiers.flatMap { it.parts }.distinct().firstNotNullOfOrNull { p -> rowText[p.id]?.let { "${p.name}: $it" } }
             ListItem(
-                headlineContent = { Text(t.name) },
+                headlineContent = { Text(pairLabel(pair)) },
                 supportingContent = {
-                    Column {
-                        Text(
-                            progress ?: when {
-                                !supported -> stringResource(R.string.model_unsupported)
-                                recommended -> "${stringResource(R.string.tier_recommended)} · ${ramLabel(t.ramMb)} · ${t.summary}"
-                                else -> "${ramLabel(t.ramMb)} · ${t.summary}"
-                            }
-                        )
-                        if (supported && progress == null && fit != TierFit.FINE) {
-                            Text(
-                                stringResource(if (fit == TierFit.TIGHT) R.string.tier_tight else R.string.tier_small, phoneGb),
-                                color = if (fit == TierFit.SMALL) MaterialTheme.colorScheme.error else Color.Unspecified
+                    Text(
+                        progress ?: when {
+                            !supported -> stringResource(R.string.model_unsupported)
+                            best != null -> "${best.name} · ${best.summary}"
+                            else -> stringResource(
+                                R.string.pair_needs_download, suggested.name,
+                                suggested.parts.filter { installed[it.file] == null }.joinToString(" + ") { downloadSizeLabel(it.sizeBytes) }
                             )
                         }
-                    }
+                    )
                 },
                 leadingContent = {
-                    if (missing.isEmpty()) RadioButton(selected = currentTier?.id == t.id, onClick = null)
-                    else Icon(Icons.Outlined.Download, null)
+                    if (complete.isNotEmpty()) RadioButton(selected = chosen != null, onClick = null) else Icon(Icons.Outlined.Download, null)
                 },
                 trailingContent = {
-                    if (supported) TextButton(onClick = { tierInfo = t }, contentPadding = FlushEnd) {
-                        Text(stringResource(if (missing.isEmpty()) R.string.tier_about else R.string.model_get))
+                    if (supported) TextButton(onClick = { if (complete.isEmpty()) tierInfo = suggested else qualityFor = pair }, contentPadding = FlushEnd) {
+                        Text(stringResource(if (complete.isEmpty()) R.string.model_get else R.string.quality_button))
                     }
                 },
-                modifier = Modifier.clickable(enabled = supported) { if (missing.isEmpty()) selectTier(t) else tierInfo = t }
+                modifier = Modifier.clickable(enabled = supported) {
+                    when {
+                        complete.isEmpty() -> tierInfo = suggested
+                        chosen == null -> selectTier(best!!)
+                        else -> qualityFor = pair
+                    }
+                }
             )
         }
 
-        header(R.string.interp_title)
-        Text(
-            stringResource(R.string.pair_intro),
-            fontSize = 14.sp,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
-        )
-        TIERS.map { it.pair }.distinct().forEach { pair ->
+        if (manage) {
+            // the Downloads screen: every file on the phone with its size, and the translators to get
+            header(R.string.speech_models_header)
+            CATALOG.filter { !it.hidden && !it.translator && installed[it.file] != null }.forEach { catalogRow(it, selectable = false) }
+            handAddedRows()
+            header(R.string.translators_header)
+            CATALOG.filter { it.translator }.forEach { catalogRow(it, selectable = false, translatorRow = true) }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.model_add)) },
+                // slim on purpose: adding a file is for advanced use, and the details are in the dialog
+                supportingContent = importProgress?.let { { Text(it) } },
+                leadingContent = { Icon(Icons.Outlined.Add, null) },
+                modifier = Modifier.clickable(enabled = importProgress == null) { confirmAdd = true }
+            )
+        } else {
+            header(R.string.keyboard_header)
             Text(
-                pairLabel(pair), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(start = 16.dp, top = 8.dp)
+                stringResource(R.string.keyboard_intro),
+                fontSize = 14.sp,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
             )
-            TIERS.filter { it.pair == pair }.forEach { tierRow(it) }
+            CATALOG.filter { !it.hidden && !it.translator }.forEach { catalogRow(it) }
+            handAddedRows()
+            languageRows()
+
+            header(R.string.interp_title)
+            Text(
+                stringResource(R.string.pair_intro),
+                fontSize = 14.sp,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+            )
+            TIERS.map { it.pair }.distinct().forEach { pairRow(it) }
+
+            // the files themselves live behind one door, with their sizes and a question before removal
+            val stored = (models + translators).filter { !it.builtIn }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.downloads_title)) },
+                supportingContent = { Text(stringResource(R.string.downloads_summary, stored.size, downloadSizeLabel(stored.sumOf { it.sizeBytes }))) },
+                leadingContent = { Icon(Icons.Outlined.Storage, null) },
+                trailingContent = { Icon(Icons.AutoMirrored.Outlined.NavigateNext, null) },
+                modifier = Modifier.clickable(onClick = onManage)
+            )
         }
-
-        // everything else on the phone: the translators the sets are made of, and files added by hand
-        header(R.string.models_header)
-        CATALOG.filter { it.translator }.forEach { catalogRow(it, selectable = false, translatorRow = true) }
-
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.model_add)) },
-            // slim on purpose: adding a file is for advanced use, and the details are in the dialog
-            supportingContent = importProgress?.let { { Text(it) } },
-            leadingContent = { Icon(Icons.Outlined.Add, null) },
-            modifier = Modifier.clickable(enabled = importProgress == null) { confirmAdd = true }
-        )
         note?.let { Text(it, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
+    }
+
+    // the qualities a pair comes in: the one the phone is steered to is marked, the rest can be got
+    qualityFor?.let { pair ->
+        AlertDialog(
+            onDismissRequest = { qualityFor = null },
+            title = { Text(stringResource(R.string.quality_title, pairLabel(pair))) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.quality_intro), fontSize = 14.sp)
+                    TIERS.filter { it.pair == pair }.forEach { t ->
+                        val missing = t.parts.filter { installed[it.file] == null }
+                        val fit = t.fitOn(phoneGb)
+                        val recommended = fit == TierFit.FINE && recommendedTier(pair, phoneGb)?.id == t.id
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { qualityFor = null; if (missing.isEmpty()) selectTier(t) else tierInfo = t }
+                                .padding(vertical = 10.dp)
+                        ) {
+                            if (missing.isEmpty()) RadioButton(selected = currentTier?.id == t.id, onClick = null)
+                            else Icon(Icons.Outlined.Download, null, modifier = Modifier.padding(12.dp))
+                            Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                                Text(t.name, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    (if (recommended) stringResource(R.string.tier_recommended) + " · " else "") + "${ramLabel(t.ramMb)} · ${t.summary}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                if (fit != TierFit.FINE) Text(
+                                    stringResource(if (fit == TierFit.TIGHT) R.string.tier_tight else R.string.tier_small, phoneGb),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (fit == TierFit.SMALL) MaterialTheme.colorScheme.error else Color.Unspecified
+                                )
+                                if (missing.isNotEmpty()) Text(
+                                    stringResource(R.string.quality_not_downloaded, missing.joinToString(" + ") { downloadSizeLabel(it.sizeBytes) }),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            TextButton(onClick = { qualityFor = null; tierInfo = t }) { Text(stringResource(R.string.tier_about)) }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { qualityFor = null }) { Text(stringResource(R.string.tier_close)) } },
+        )
+    }
+
+    // nothing is removed without a question: what it is, how much it frees, that it can come back
+    confirmRemove?.let { m ->
+        AlertDialog(
+            onDismissRequest = { confirmRemove = null },
+            title = { Text(stringResource(R.string.remove_title, catalogFor(m.fileName)?.name ?: m.label)) },
+            text = { Text(stringResource(R.string.remove_body, downloadSizeLabel(m.sizeBytes))) },
+            confirmButton = { TextButton(onClick = { confirmRemove = null; remove(m) }) { Text(stringResource(R.string.model_remove)) } },
+            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text(stringResource(R.string.model_cancel)) } },
+        )
     }
 
     if (confirmAdd) {
@@ -692,5 +782,25 @@ fun ModelSettings() {
                 TextButton(onClick = { confirmTierNet = null }) { Text(stringResource(R.string.model_cancel)) }
             }
         )
+    }
+}
+
+/** The Downloads page: every model file on the phone with its size, Remove behind a question, and the translators to get. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DownloadsScreen(onBack: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.downloads_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Column(Modifier.padding(innerPadding).verticalScroll(rememberScrollState())) {
+            ModelSettings(manage = true)
+        }
     }
 }

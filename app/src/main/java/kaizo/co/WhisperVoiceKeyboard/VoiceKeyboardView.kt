@@ -38,6 +38,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import kaizo.co.WhisperVoiceKeyboard.translate.Voice
+import androidx.compose.material.icons.outlined.StopCircle
 import kaizo.co.WhisperVoiceKeyboard.models.pairLabel
 import kaizo.co.WhisperVoiceKeyboard.models.languageName
 import androidx.compose.ui.text.font.FontWeight
@@ -316,7 +318,11 @@ private fun BigText(text: String, shape: Shape, padding: Dp, onDismiss: () -> Un
             modifier = Modifier.weight(1f)
         )
         Column {
-            IconButton(onClick = onSpeak) { Icon(Icons.Outlined.VolumeUp, stringResource(R.string.interp_speak), tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+            if (Voice.speaking) {
+                IconButton(onClick = Voice::stop) { Icon(Icons.Outlined.StopCircle, stringResource(R.string.interp_stop_speaking), tint = MaterialTheme.colorScheme.error) }
+            } else {
+                IconButton(onClick = onSpeak) { Icon(Icons.Outlined.VolumeUp, stringResource(R.string.interp_speak), tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+            }
             IconButton(onClick = onCopy) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.bigtext_copy), tint = MaterialTheme.colorScheme.onSecondaryContainer) }
         }
     }
