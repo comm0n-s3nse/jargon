@@ -17,9 +17,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // debug builds can show the first-run welcome on demand: am start ... --ez welcome true
+        val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        val forceWelcome = debuggable && intent.getBooleanExtra("welcome", false)
         setContent {
             KaiboardTheme {
-                MainScreen(viewModel)
+                MainScreen(viewModel, forceWelcome)
             }
         }
         // a long press on the launcher icon offers the Interpreter

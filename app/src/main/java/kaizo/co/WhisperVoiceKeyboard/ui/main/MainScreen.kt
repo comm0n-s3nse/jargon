@@ -84,7 +84,7 @@ import kaizo.co.WhisperVoiceKeyboard.models.pairLabel
 import kaizo.co.WhisperVoiceKeyboard.R
 
 @Composable
-fun MainScreen(viewModel: MainScreenViewModel) {
+fun MainScreen(viewModel: MainScreenViewModel, forceWelcome: Boolean = false) {
     var showAbout by remember { mutableStateOf(false) }
     var showAppearance by remember { mutableStateOf(false) }
     // a copy that shipped without a model starts on the welcome screen until one is downloaded
@@ -94,9 +94,9 @@ fun MainScreen(viewModel: MainScreenViewModel) {
         TutorialScreen(onDone = { Tutorial.stop() }, onLeave = { Tutorial.stop() })
         return
     }
-    var needsModel by remember { mutableStateOf(ModelStore(context).list().isEmpty()) }
+    var needsModel by remember { mutableStateOf(forceWelcome || ModelStore(context).list().isEmpty()) }
     if (needsModel) {
-        WelcomeScreen(onContinue = { needsModel = ModelStore(context).list().isEmpty() })
+        WelcomeScreen(onContinue = { needsModel = false })
         return
     }
     if (showAbout) {

@@ -118,7 +118,7 @@
     <string name="tier_tight_long">This phone has %1$d GB of memory. Both models fit, but with other apps open the system may close the keyboard in the middle of a sentence, and it then takes a few seconds to come back. The lighter set is the safer pick for everyday use.</string>
     <string name="tier_small">Not for this phone\'s %1$d GB: pick a lighter set.</string>
     <string name="tier_small_long">This phone has %1$d GB of memory, too little for both of these models at once. Pick a lighter set.</string>
-    <string name="net_body_files">Downloading a speech model is the only thing this app ever uses the internet for. It will fetch %1$s from %2$s. Nothing you say is ever sent anywhere.</string>
+    <string name="net_body_files">Downloading a model is the only thing this app ever uses the internet for. It will fetch %1$s from %2$s. Nothing you say is ever sent anywhere.</string>
     <!-- the Interpreter screen -->
     <string name="interp_no_pair">Pick a set for a language pair in Settings first: English ⇄ Japanese, for example.</string>
     <string name="interp_needs_set">The Interpreter needs one of the sets in Settings: a speech model that hears both languages, and a translator.</string>
@@ -176,7 +176,12 @@
     <string name="no_model_hint">Hold ⏎ to get a speech model</string>
     <string name="welcome_title">Welcome to %1$s</string>
     <string name="welcome_private">Everything you say is recognized on this phone. Nothing leaves it.</string>
-    <string name="welcome_no_model">This copy ships without a speech model, so every byte of the app is open source you can read, and you choose the model that fits your phone. Download one to start: Whisper Tiny is small and fine for most phones; Canary 180M Flash is the one to get if your phone has the room.</string>
+    <string name="welcome_no_model">This copy ships without models, so every byte of the app is open source you can read, and you choose what to download. Two ways to start:</string>
+    <string name="welcome_typing_title">Voice typing</string>
+    <string name="welcome_typing_body">Speak into any app and it types what you said. For this phone: %1$s, %2$s of memory.</string>
+    <string name="welcome_interp_body">Live translation, face to face, with speech. %1$s on the %2$s set, %3$s of memory while it runs.</string>
+    <string name="welcome_installed">Installed</string>
+    <string name="welcome_more">More choices</string>
     <string name="welcome_continue">Continue</string>
     <string name="about_version_name">%1$s %2$s</string>
     <string name="about_release_notes">Release notes</string>

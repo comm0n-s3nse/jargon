@@ -233,7 +233,11 @@ See `KAIBOARD.md` in the parent project for the plan these came from.
   it has room for; a Quality button shows the pair's sets with the steer, About and Get), ready for
   more pairs; the files live on a Downloads page of their own (every model with its size, Remove
   behind an "are you sure", the translators to get, Add a model file), reached from one row that
-  totals them; and the speaker buttons turn into a stop button while the voice is talking.
+  totals them; and the speaker buttons turn into a stop button while the voice is talking. The
+  first-run welcome of a copy without models shows two doors instead of the whole list: Voice typing
+  (the speech model this phone is steered to, its size, Get) and Interpreter (the pair's set for this
+  phone, its two sizes, Get, through the same About and internet question), with "More choices" for
+  the full list. Debug builds show it on demand: `am start -n <pkg>/kaizo.co.WhisperVoiceKeyboard.MainActivity --ez welcome true`.
   The loaded models moved out of the keyboard service into a process-wide `Engines` holder that
   the screen and the service share, so whichever opens first loads and the other finds the models
   there; the service's own logic is unchanged behind delegating properties, and it leaves the

@@ -28,6 +28,9 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -104,8 +107,9 @@ private const val DIALOG_WIDTH = 0.71f
  * user added by hand, the spoken language, and adding a file.
  */
 @Composable
-fun ModelSettings(manage: Boolean = false, onManage: () -> Unit = {}) {
+fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: () -> Unit = {}) {
     val context = LocalContext.current
+    var showAll by remember { mutableStateOf(false) } // the welcome's two doors, or the whole list
     val phoneGb = remember { phoneMemoryGb(context) } // as sold: 8 for a phone that reports 7.1 GiB
     val prefs = remember {
         context.getSharedPreferences(
@@ -523,7 +527,33 @@ fun ModelSettings(manage: Boolean = false, onManage: () -> Unit = {}) {
             )
         }
 
-        if (manage) {
+        if (welcome && !showAll) {
+            // First run of a copy without models: two doors, each with the pick for this phone and
+            // what it costs, instead of the whole list. The picks are the same the list would steer to.
+            val speechPick = CATALOG.firstOrNull { !it.hidden && !it.translator && it.downloadable && it.recommendedOn(phoneGb) && (!it.needsGguf || CpuFeatures.supportsGguf()) }
+                ?: CATALOG.firstOrNull { !it.hidden && !it.translator && it.downloadable && (!it.needsGguf || CpuFeatures.supportsGguf()) }
+            if (speechPick != null) {
+                val have = installed[speechPick.file] != null
+                IntentCard(
+                    title = stringResource(R.string.welcome_typing_title),
+                    body = stringResource(R.string.welcome_typing_body, speechPick.name, ramLabel(speechPick.ramMb).removeSuffix(" RAM")),
+                    status = rowText[speechPick.id] ?: if (have) stringResource(R.string.welcome_installed) else downloadSizeLabel(speechPick.sizeBytes),
+                    action = if (have || speechPick.id in busy) null else stringResource(R.string.model_get),
+                ) { confirm = speechPick }
+            }
+            TIERS.map { it.pair }.distinct().firstOrNull()?.let { pair ->
+                val set = recommendedTier(pair, phoneGb) ?: TIERS.first { it.pair == pair }
+                val missing = set.parts.filter { installed[it.file] == null }
+                val progress = set.parts.firstNotNullOfOrNull { p -> rowText[p.id]?.let { "${p.name}: $it" } }
+                IntentCard(
+                    title = stringResource(R.string.interp_title),
+                    body = stringResource(R.string.welcome_interp_body, pairLabel(pair), set.name, ramLabel(set.ramMb).removeSuffix(" RAM")),
+                    status = progress ?: if (missing.isEmpty()) stringResource(R.string.welcome_installed) else missing.joinToString(" + ") { downloadSizeLabel(it.sizeBytes) },
+                    action = if (missing.isEmpty() || set.parts.any { it.id in busy }) null else stringResource(R.string.model_get),
+                ) { tierInfo = set }
+            }
+            TextButton(onClick = { showAll = true }, modifier = Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.welcome_more)) }
+        } else if (manage) {
             // the Downloads screen: every file on the phone with its size, and the translators to get
             header(R.string.speech_models_header)
             CATALOG.filter { !it.hidden && !it.translator && installed[it.file] != null }.forEach { catalogRow(it, selectable = false) }
@@ -809,6 +839,27 @@ fun DownloadsScreen(onBack: () -> Unit) {
     ) { innerPadding ->
         Column(Modifier.padding(innerPadding).verticalScroll(rememberScrollState())) {
             ModelSettings(manage = true)
+        }
+    }
+}
+
+// A door on the welcome screen: what it is for, the pick for this phone, its size or progress, Get.
+@Composable
+private fun IntentCard(title: String, body: String, status: String?, action: String?, onAction: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Text(body, modifier = Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+                Text(
+                    status ?: "", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.weight(1f)
+                )
+                if (action != null) FilledTonalButton(onClick = onAction) { Text(action) }
+            }
         }
     }
 }

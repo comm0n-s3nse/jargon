@@ -55,7 +55,7 @@ fun WelcomeScreen(onContinue: () -> Unit) {
                 Text(stringResource(R.string.welcome_private), modifier = Modifier.padding(top = 12.dp))
                 Text(stringResource(R.string.welcome_no_model), modifier = Modifier.padding(top = 12.dp))
             }
-            ModelSettings()
+            ModelSettings(welcome = true)
             if (hasModel) {
                 Button(
                     onClick = onContinue,
