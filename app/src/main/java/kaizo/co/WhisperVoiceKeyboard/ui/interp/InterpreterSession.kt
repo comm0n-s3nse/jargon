@@ -186,10 +186,13 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
         val threads = Threads.effective(prefs, app.getString(R.string.num_threads), Runtime.getRuntime().availableProcessors(), Engines.speechModel?.id)
         val lang = expected ?: detected ?: "auto"
         val heard = Engines.speechLock.withLock { engine.hear(samples, threads, lang, null, vocabulary(), digits()) }
-        // a model that says what language it heard settles it for the rest of the recording
+        // a model that says what language it heard settles it for the rest of the recording; one that
+        // never says (Parakeet) leaves it to the set's detector, among the pair's two languages
         if (lang == "auto" && detected == null && samples.size >= LOCK_SAMPLES) {
             val p = pair
-            heard.language?.takeIf { p == null || it == p.a || it == p.b }?.let { detected = it }
+            val said = heard.language
+                ?: p?.let { pp -> Engines.langId?.let { d -> try { d.detect(samples, listOf(pp.a, pp.b))?.code } catch (e: Exception) { null } } }
+            said?.takeIf { p == null || it == p.a || it == p.b }?.let { detected = it }
         }
         return heard.text.trim()
             .replace(Regex("""\[[-_a-zA-Z0-9 ]*]"""), "")
@@ -239,11 +242,13 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
         val id = ++turnCount
         turn = Turn(heard, spoken, null, target, id)
         if (target == null) {
+            Log.w(TAG, "no side to translate from: detected=$detected expected=$expected pair=${p.code}")
             notice = app.getString(R.string.notice_translation_failed)
             return
         }
         val llm = Engines.translator
         if (llm == null) {
+            Log.w(TAG, "no translator loaded for ${p.code}")
             notice = app.getString(R.string.notice_translation_failed)
             return
         }

@@ -20,6 +20,7 @@ data class InterpreterTier(
     val summary: String, // one line under the name
     val about: String, // what the set is like to use: how right, how quick, for which phone
     val note: String? = null,
+    val detector: String? = null, // the catalog id of the language detector, for a speech model that does not say which language it heard
 )
 
 // peak resident memory of the app process on a ThinkPhone (8 GB, its usual apps in the background)
@@ -63,9 +64,53 @@ val TIERS = listOf(
             "daily use, and a phone with less memory will close it.",
         note = "Needs a phone from about 2019 or newer, with 12 GB of memory to be comfortable; 8 GB is tight.",
     ),
+) + listOf("pt", "es", "fr", "de", "it").map { qwenSet(it, hearing = "cohere-transcribe-nano", detector = "lang-id") } +
+    // Parakeet Redux hears Slovene and 24 other European languages but never says which
+    qwenSet("sl", hearing = "parakeet-redux", detector = "lang-id")
+
+// Measured 2026-12-26 on the ThinkPhone (8 GB): peak resident memory of the app with Cohere Nano, the
+// detector and Qwen3 4B loaded, after six Portuguese sentences of 8 to 14 s: 3,704 MB (resident 3.3 GB
+// after). It ran beside the usual apps there, tightly.
+private const val QWEN_SET_RAM_MB = 3700
+private const val QWEN_SET_MIN_GB = 8
+private const val QWEN_SET_FINE_GB = 12
+
+/**
+ * A pair of English and [lang] translated by Qwen3 4B, the general model already in the catalog. One set
+ * per pair for now: the Japanese sets had a bake-off behind them; these have not been through one yet,
+ * and their texts say so until they have. Every one of these pairs is two Latin-script languages, which
+ * the script cannot tell apart as it does Japanese from English, and Cohere Nano does not report the
+ * language it heard through our glue (seen 2026-12-26), so the 27 MB detector is a part of each set.
+ */
+private fun qwenSet(lang: String, hearing: String, detector: String? = null) = InterpreterTier(
+    id = "en-$lang-qwen", pair = "pair:en:$lang", name = "Qwen3 4B",
+    hearing = hearing, translator = "qwen3-4b", detector = detector,
+    ramMb = QWEN_SET_RAM_MB, minGb = QWEN_SET_MIN_GB, fineGb = QWEN_SET_FINE_GB,
+    summary = "Qwen3 4B translates: broad, 5 to 7 s a sentence on a 2022 phone, needs a roomy phone",
+    about = "${catalogById(hearing).name} hears both languages, a small detector tells them apart, " +
+        "and Qwen3 4B, a general language model, writes the other one. Broader and slower than the " +
+        "Japanese sets: on a 2022 phone it took 5 to 7 s a sentence after 2 to 3 s to hear it, and the " +
+        "first sentence after opening took half a minute while the model paged in. On six Portuguese " +
+        "street sentences it got five right and one word wrong (the grape harvests became dinners); the " +
+        "other languages have not been tried yet. Best with 12 GB of memory; 8 GB is tight.",
+    note = "Needs a phone from about 2019 or newer, with 12 GB of memory to be comfortable; 8 GB is tight.",
 )
 
 fun tierById(id: String): InterpreterTier? = TIERS.firstOrNull { it.id == id }
+
+/** The complete set to use for [pair] on this phone: the one the phone is steered to if complete, else the first complete one. */
+fun bestSetFor(pair: String, installedFiles: Set<String>, phoneGb: Int): InterpreterTier? {
+    val complete = TIERS.filter { t -> t.pair == pair && t.parts.all { it.file in installedFiles } }
+    val steered = recommendedTier(pair, phoneGb)
+    return complete.firstOrNull { it.id == steered?.id } ?: complete.firstOrNull()
+}
+
+/** Makes [t] the Interpreter's set, and its translator the keyboard's. [installed] is the phone's model list. */
+fun chooseSet(prefs: android.content.SharedPreferences, t: InterpreterTier, installed: List<ModelEntry>): Boolean {
+    val words = installed.firstOrNull { it.fileName == catalogById(t.translator).file } ?: return false
+    prefs.edit().putString(INTERP_SET_KEY, t.id).putString(TRANSLATOR_KEY, words.id).apply()
+    return true
+}
 
 /** The id of the set the Interpreter uses, kept apart from the keyboard's own speech model. */
 const val INTERP_SET_KEY = "interpreter_set"
@@ -132,7 +177,7 @@ fun soldGb(totalBytes: Long): Int {
 fun catalogById(id: String): CatalogModel = CATALOG.first { it.id == id }
 
 /** The two models of a tier: the one that hears, then the one that translates. */
-val InterpreterTier.parts: List<CatalogModel> get() = listOf(catalogById(hearing), catalogById(translator))
+val InterpreterTier.parts: List<CatalogModel> get() = listOfNotNull(catalogById(hearing), catalogById(translator), detector?.let { catalogById(it) })
 
 /**
  * The tier the current choices amount to, if they amount to one: the active speech model, the

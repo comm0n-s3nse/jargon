@@ -100,7 +100,7 @@ fun TutorialScreen(onDone: () -> Unit, onLeave: () -> Unit) {
             .padding(24.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Step.entries.filter { it != Step.DONE }.forEach { s ->
+            Tutorial.steps.forEach { s ->
                 Box(
                     modifier = Modifier
                         .padding(end = 6.dp)
@@ -123,6 +123,7 @@ fun TutorialScreen(onDone: () -> Unit, onLeave: () -> Unit) {
             Step.HOLD -> R.string.tut_hold to R.string.tut_hold_hint
             Step.HOLD_CANCEL -> R.string.tut_hold_cancel to R.string.tut_hold_cancel_hint
             Step.UNDO -> R.string.tut_undo to R.string.tut_undo_hint
+            Step.DRAWER -> R.string.tut_drawer to R.string.tut_drawer_hint
             Step.FLICK -> R.string.tut_flick to R.string.tut_flick_hint
             Step.SETTINGS, Step.DONE -> R.string.tut_settings to R.string.tut_settings_hint
             }

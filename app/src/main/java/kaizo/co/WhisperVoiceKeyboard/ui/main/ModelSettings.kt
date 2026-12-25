@@ -80,7 +80,9 @@ import kaizo.co.WhisperVoiceKeyboard.models.languagesFor
 import kaizo.co.WhisperVoiceKeyboard.models.languageName
 import kaizo.co.WhisperVoiceKeyboard.models.rememberTranslateTarget
 import kaizo.co.WhisperVoiceKeyboard.models.LANGUAGE_KEY
+import kaizo.co.WhisperVoiceKeyboard.models.bestSetFor
 import kaizo.co.WhisperVoiceKeyboard.models.PAIR_EN_JA
+import kaizo.co.WhisperVoiceKeyboard.models.chooseSet
 import kaizo.co.WhisperVoiceKeyboard.models.ModelDownloader
 import kaizo.co.WhisperVoiceKeyboard.models.ModelEntry
 import kaizo.co.WhisperVoiceKeyboard.models.ModelEngine
@@ -144,6 +146,7 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
     var confirmInternet by remember { mutableStateOf<CatalogModel?>(null) }
     // a set of two models for a pair: the explanation, then its internet question
     var tierInfo by remember { mutableStateOf<InterpreterTier?>(null) }
+    var addPair by remember { mutableStateOf(false) }
     var confirmTierNet by remember { mutableStateOf<InterpreterTier?>(null) }
     // a pair's qualities, and the question before a file is removed
     var qualityFor by remember { mutableStateOf<String?>(null) }
@@ -228,7 +231,7 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
     var translatorId by remember { mutableStateOf(store.translator(prefs)?.id ?: "") }
     val translators = store.translators()
     val translatorInstalled = translators.isNotEmpty()
-    val installed = (models + translators).associateBy { it.fileName }
+    val installed = store.listAll().associateBy { it.fileName } // every file, the hidden detector included: a set may need it
     // A translating model (Canary) cannot detect what is spoken, so "auto" is not offered for it, and
     // both lists show only the languages the model's own file says it supports.
     val offered = languagesFor(active)
@@ -250,7 +253,7 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
     // one tap: the Interpreter's set, and the translator the keyboard's "Write in" uses, so both follow the steer
     fun selectTier(t: InterpreterTier) {
         val words = installed[catalogById(t.translator).file] ?: return
-        prefs.edit().putString(INTERP_SET_KEY, t.id).putString(TRANSLATOR_KEY, words.id).apply()
+        if (!chooseSet(prefs, t, installed.values.toList())) return
         interpSetId = t.id
         translatorId = words.id
         note = context.getString(R.string.tier_chosen_note)
@@ -596,7 +599,25 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
                 fontSize = 14.sp,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
             )
-            TIERS.map { it.pair }.distinct().forEach { pairRow(it) }
+            // one row for the pair in use (the first pair stands in while none is complete), and one
+            // row for all the others, ready or not, so seven pairs do not make seven rows
+            val pairs = TIERS.map { it.pair }.distinct()
+            val completePairs = pairs.filter { p -> TIERS.any { it.pair == p && it.parts.all { m -> installed[m.file] != null } } }
+            val inUse = currentTier?.pair ?: completePairs.firstOrNull() ?: pairs.first()
+            pairRow(inUse)
+            val rest = pairs - inUse
+            val ready = rest.count { it in completePairs }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.pair_more)) },
+                supportingContent = {
+                    Text(
+                        if (ready > 0) stringResource(R.string.pair_more_ready, ready, rest.size - ready)
+                        else rest.joinToString(" · ") { pairLabel(it) }
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Add, null) },
+                modifier = Modifier.clickable { addPair = true }
+            )
 
             // the files themselves live behind one door of their own: the count and size, and "Manage"
             header(R.string.downloads_title)
@@ -613,6 +634,32 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
     }
 
     // the qualities a pair comes in: the one the phone is steered to is marked, the rest can be got
+    if (addPair) {
+        // every pair but the one in use: a ready one is a tap away, the others say what is left to download
+        val pairs = TIERS.map { it.pair }.distinct().filter { it != currentTier?.pair }
+        AlertDialog(
+            onDismissRequest = { addPair = false },
+            title = { Text(stringResource(R.string.pair_more)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    for (p in pairs) {
+                        val best = bestSetFor(p, installed.keys, phoneGb)
+                        val t = best ?: recommendedTier(p, phoneGb) ?: TIERS.first { it.pair == p }
+                        val missing = t.parts.filter { installed[it.file] == null }
+                        ListItem(
+                            headlineContent = { Text(pairLabel(p)) },
+                            supportingContent = {
+                                Text(if (best != null) "${t.name} · ${stringResource(R.string.pair_ready)}" else "${t.name} · ${missing.joinToString(" + ") { downloadSizeLabel(it.sizeBytes) }}")
+                            },
+                            modifier = Modifier.clickable { addPair = false; if (best != null) selectTier(best) else tierInfo = t }
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { addPair = false }) { Text(stringResource(android.R.string.cancel)) } },
+            modifier = Modifier.fillMaxWidth(DIALOG_WIDTH + 0.14f),
+        )
+    }
     qualityFor?.let { pair ->
         AlertDialog(
             onDismissRequest = { qualityFor = null },

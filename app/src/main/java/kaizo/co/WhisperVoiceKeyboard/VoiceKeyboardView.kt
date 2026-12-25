@@ -191,7 +191,7 @@ class VoiceKeyboardView(private val service: VoiceKeyboardInputMethodService) :
                 if (service.drawer) {
                     Drawer(
                         items = service.quickLanguages(), current = service.quickLanguageCurrent(), shape = shape, padding = padding,
-                        onPick = { service.drawer = false; service.pickQuickLanguage(it) },
+                        onPick = { service.drawer = false; Tutorial.saw(Tutorial.Event.DRAWER_CLOSE); service.pickQuickLanguage(it) },
                         onInterpreter = service::openInterpreter,
                     )
                 }
@@ -208,7 +208,10 @@ class VoiceKeyboardView(private val service: VoiceKeyboardInputMethodService) :
                         if (service.interpreterReady) {
                             InterpreterButton(
                                 translating = service.pairSet,
-                                onClick = { service.drawer = !service.drawer },
+                                onClick = {
+                                    service.drawer = !service.drawer
+                                    Tutorial.saw(if (service.drawer) Tutorial.Event.DRAWER_OPEN else Tutorial.Event.DRAWER_CLOSE)
+                                },
                                 modifier = Modifier
                                     .padding(padding)
                                     .width(keyWidth)

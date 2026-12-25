@@ -12,7 +12,7 @@
     <string name="input_method_button">Enable Jargon</string>
     <string name="input_method_description">Enable in input method settings</string>
     <string name="support_text">Consider supporting Kai on Ko-Fi!</string>
-    <string name="setup_header">Essential Setup</string>
+    <string name="setup_header">Setup</string>
     <string name="advanced_header">Advanced</string>
     <string name="return_button">Return</string>
     <string name="delete_button">Backspace</string>
@@ -94,6 +94,9 @@
     <string name="translators_header">Translators</string>
     <string name="other_models_header">Other models</string>
     <string name="other_models_intro">Kept, not featured: the full-size Parakeets, and models the list above has outgrown. Once downloaded they appear in the Keyboard list like any other.</string>
+    <string name="pair_more">Language pairs</string>
+    <string name="pair_more_ready">%1$d more ready, %2$d to download</string>
+    <string name="pair_ready">ready</string>
     <string name="downloads_title">Downloads</string>
     <string name="downloads_summary">%1$d files, %2$s</string>
     <string name="downloads_manage">Manage</string>
@@ -209,6 +212,7 @@
     <string name="update_auto_description">Each time settings open. Tap for details.</string>
     <string name="update_auto_explain">Each time you open settings, the app asks GitHub for the newest release and shows it in About if it is newer than this one. Nothing but that request is sent, and nothing is installed by itself. Off, the app never uses the internet except for a model you download. You can also check any time from About.</string>
     <string name="tutorial_title">Gesture tutorial</string>
+    <string name="tutorial_again">A minute with the keys, any time</string>
     <string name="tutorial_description">A minute with the three keys</string>
     <string name="tutorial_needs_setup">Enable the keyboard and the microphone first</string>
     <string name="tutorial_leave">Leave</string>
@@ -223,6 +227,8 @@
     <string name="tut_hold_cancel_hint">Sliding up while holding throws the recording away.</string>
     <string name="tut_undo">Drag backspace to the left.</string>
     <string name="tut_undo_hint">That undoes what the keyboard last typed. Hold backspace to delete word by word.</string>
+    <string name="tut_drawer">Tap the twin arrows, then tap them again.</string>
+    <string name="tut_drawer_hint">That opens the drawer: type as heard, write in the other language, or open the Interpreter. The arrows close it.</string>
     <string name="tut_flick">Flick enter upward.</string>
     <string name="tut_flick_hint">That switches to your other keyboard.</string>
     <string name="tut_flick_back">Now bring Jargon back.</string>

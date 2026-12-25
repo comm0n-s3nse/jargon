@@ -81,6 +81,13 @@ import androidx.compose.material.icons.outlined.Translate
 import kaizo.co.WhisperVoiceKeyboard.InterpreterActivity
 import kaizo.co.WhisperVoiceKeyboard.engine.Engines
 import kaizo.co.WhisperVoiceKeyboard.models.pairLabel
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import kaizo.co.WhisperVoiceKeyboard.models.TIERS
+import kaizo.co.WhisperVoiceKeyboard.models.parts
+import kaizo.co.WhisperVoiceKeyboard.models.bestSetFor
+import kaizo.co.WhisperVoiceKeyboard.models.chooseSet
+import kaizo.co.WhisperVoiceKeyboard.models.phoneMemoryGb
 import kaizo.co.WhisperVoiceKeyboard.R
 
 @Composable
@@ -195,30 +202,41 @@ private fun MainScreen(
         tutorialDone = sharedPref.getBoolean(TUTORIAL_DONE_KEY, false)
     }
 
-    Scaffold(
-        topBar = {
-            // the app's full name: Jargon, and on one line under it what it is
-            TopAppBar(title = {
-                Column {
-                    Text(
-                        stringResource(R.string.settings),
-                        fontSize = 30.sp, fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        stringResource(R.string.settings_tagline), fontSize = 13.sp, lineHeight = 16.sp,
-                        modifier = Modifier.padding(top = 2.dp, bottom = 14.dp)
-                    )
-                }
-            })
-        },
-    ) { innerPadding ->
+    // the Interpreter's set and the pairs that are complete on this phone; re-read when a pair is chosen
+    var setVersion by remember { mutableIntStateOf(0) }
+    val installedEntries = remember(setVersion) { ModelStore(appContext).listAll() }
+    val set = remember(setVersion) { Engines.interpreterSet(appContext, sharedPref) }
+    val completePairs = remember(setVersion) {
+        val files = installedEntries.map { it.fileName }.toSet()
+        TIERS.filter { t -> t.parts.all { it.file in files } }.map { it.pair }.distinct()
+    }
+    Scaffold { innerPadding ->
         LazyColumn(
             modifier = Modifier.padding(innerPadding)
         ) {
-            // The Interpreter leads the page when a language pair is in use
-            val set = Engines.interpreterSet(appContext, sharedPref)
+            // the app's full name with air around it, and one line on what it is
+            item {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 10.dp)) {
+                    Text(stringResource(R.string.settings), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(R.string.settings_tagline), fontSize = 13.sp, lineHeight = 16.sp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+            // The Interpreter leads the page when a language pair is in use; with more than one pair
+            // complete, the pair on the card is a menu
             if (set != null) {
-                item { InterpreterCard(pairLabel(set.pair)) { appContext.startActivity(Intent(appContext, InterpreterActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                item {
+                    InterpreterCard(
+                        pair = set.pair, pairs = completePairs,
+                        onPair = { p ->
+                            val files = installedEntries.map { it.fileName }.toSet()
+                            bestSetFor(p, files, phoneMemoryGb(appContext))?.let { chooseSet(sharedPref, it, installedEntries) }
+                            setVersion++
+                        },
+                    ) { appContext.startActivity(Intent(appContext, InterpreterActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
             }
             // Setup shows only what still needs doing, and disappears once all of it is done.
             // About then leads the page, followed by the system keyboard list.
@@ -226,7 +244,7 @@ private fun MainScreen(
             if (!setup.keyboardEnabled) item { InputMethodButton(enabled = false) }
             if (!setup.micGranted) item { PermissionButton() }
             if (!setup.hapticsOn) item { HapticsButton() }
-            if (showTutorial) item { TutorialButton(enabled = setup.keyboardEnabled && setup.micGranted) }
+            if (showTutorial) item { TutorialButton(enabled = setup.keyboardEnabled && setup.micGranted, drawer = set != null) }
             item { AboutButton(onAboutTapped, update) }
             if (setup.keyboardEnabled) item { InputMethodButton(enabled = true) }
             item { ModelSettings(onManage = onDownloadsTapped) }
@@ -342,6 +360,8 @@ private fun MainScreen(
                         .padding(0.dp),
                 )
             }
+            // once the tutorial is done it waits at the bottom, for another minute with the keys
+            if (tutorialDone && !debuggable) item { TutorialButton(enabled = setup.keyboardEnabled && setup.micGranted, drawer = set != null, again = true) }
             item { SectionHeader(stringResource(R.string.test_header)) }
             item {
                 BenchmarkButton(enabled = canTranscribe, onClick = onBenchmarkTapped)
@@ -555,15 +575,16 @@ private fun VocabularyButton(onClick: () -> Unit, prefs: android.content.SharedP
 }
 
 @Composable
-private fun TutorialButton(enabled: Boolean) {
+private fun TutorialButton(enabled: Boolean, drawer: Boolean, again: Boolean = false) {
     ListItem(
         headlineContent = { Text(stringResource(R.string.tutorial_title)) },
         supportingContent = {
-            Text(stringResource(if (enabled) R.string.tutorial_description else R.string.tutorial_needs_setup))
+            Text(stringResource(if (!enabled) R.string.tutorial_needs_setup else if (again) R.string.tutorial_again else R.string.tutorial_description))
         },
         leadingContent = { Icon(Icons.Outlined.TouchApp, null) },
         trailingContent = { Icon(Icons.AutoMirrored.Outlined.NavigateNext, null) },
-        modifier = Modifier.clickable(enabled = enabled) { Tutorial.start() }
+        // the twin-arrow step only when the key exists, which takes an Interpreter set
+        modifier = Modifier.clickable(enabled = enabled) { Tutorial.start(withDrawer = drawer) }
     )
 }
 
@@ -626,7 +647,8 @@ private fun UpdateCheckItem(prefs: android.content.SharedPreferences) {
 // The Interpreter leads the page in a tinted card: set apart from the settings rows below without
 // shouting (a solid button read as too much on the design canvas).
 @Composable
-private fun InterpreterCard(pair: String, onOpen: () -> Unit) {
+private fun InterpreterCard(pair: String, pairs: List<String>, onPair: (String) -> Unit, onOpen: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = Modifier
@@ -646,8 +668,20 @@ private fun InterpreterCard(pair: String, onOpen: () -> Unit) {
             }
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Text(stringResource(R.string.interp_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                // the set that is loaded on one line, what it does on the next
-                Text(pair, fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                // the pair in use on one line (a menu of the others, when there are others), what it does on the next
+                Box {
+                    Text(
+                        if (pairs.size > 1) pairLabel(pair) + " \u25BE" else pairLabel(pair),
+                        fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = if (pairs.size > 1) Modifier.clickable { menu = true } else Modifier
+                    )
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        for (p in pairs) DropdownMenuItem(
+                            text = { Text(pairLabel(p), fontWeight = if (p == pair) FontWeight.Bold else FontWeight.Normal) },
+                            onClick = { menu = false; if (p != pair) onPair(p) }
+                        )
+                    }
+                }
                 Text(stringResource(R.string.interp_home_modes), fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             FilledTonalButton(onClick = onOpen) { Text(stringResource(R.string.interp_open)) }

@@ -753,7 +753,11 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         val room = if (translatorAvailable) RECENT_TRANSLATE_MAX - 1 else RECENT_TRANSLATE_MAX
         val targets = (recentTranslateTargets(prefs) + "en").distinct().filter { it != spoken }.take(room)
         val items = mutableListOf("" to application.getString(R.string.quick_same))
-        if (translatorAvailable) items += PAIR_EN_JA to "EN\u21C4JA"
+        if (translatorAvailable) {
+            val pair = Engines.interpreterSet(application, prefs)?.pair ?: PAIR_EN_JA
+            val sides = TranslateSetting.parse(pair) as? TranslateSetting.Between
+            items += pair to (sides?.let { "${it.a.uppercase()}\u21C4${it.b.uppercase()}" } ?: "EN\u21C4JA")
+        }
         items += targets.map { it to it.uppercase() }
         return items
     }

@@ -91,6 +91,12 @@ object Engines {
                 translator = store.openTranslator(wantedTranslator, Threads.fastCores(cores))
                 translatorModel = wantedTranslator
             }
+            // a speech model that never says which language it heard gets the detector beside it
+            val detectorFile = set.detector?.let { store.installed(catalogById(it).file) }
+            if (detectorFile != null && langId == null) {
+                status(context.getString(R.string.model_loading))
+                langId = LangIdContext.load(detectorFile.absolutePath)
+            }
             null
         } catch (e: Exception) {
             Log.w(TAG, e)

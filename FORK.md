@@ -104,6 +104,19 @@ it can sit next to the Play or F-Droid app.
 - **Last touches from the same review:** air under the title line; the Interpreter card's line is
   "English ⇄ Japanese · Inline · Face-to-face" with a little less padding; "Nothing heard" stays
   1.2 s instead of 3.2; "smily face" and "smilie face" make the emoji too, as the models spell it.
+- **Six more language pairs, on models already shipped (1.4).** English with Portuguese, Spanish,
+  French, German and Italian: Cohere Nano hears both sides, Qwen3 4B writes the other one. English with
+  Slovene: Parakeet Redux hears. Every one of these is two Latin-script languages, which the script
+  cannot tell apart as it does Japanese from English, and Cohere Nano's own language report never
+  reaches us through transcribe.cpp (the command-line tool prints none either), so the 27 MB detector
+  is the third part of each set. Measured on the ThinkPhone with six Portuguese street clips: heard in
+  2 to 3 s, translated in 5 to 7 s (the first sentence 34 s while Qwen paged in), five of six right,
+  one word wrong; 3.7 GB peak. One set per pair, named for its translator. Settings shows the pairs in use and one
+  "Add a language pair" row for the rest; the Interpreter card's pair line is a menu once more than one
+  pair is complete; the keyboard's drawer names whichever pair the Interpreter has.
+- **Tutorial leftovers (1.4).** A step for the twin-arrow key when a set is installed (open the drawer,
+  close it), the tutorial waits at the bottom of the page once done, "Essential Setup" is "Setup", and
+  the title has air around it.
 - **Recommended knows the chip.** The GGUF engines are built for the 8-bit dot-product instructions
   (`asimddp`, in cores from about 2018 on; budget phones caught up around 2020), and the app already
   reads the kernel's feature list once to refuse those models on a chip without them. The same read

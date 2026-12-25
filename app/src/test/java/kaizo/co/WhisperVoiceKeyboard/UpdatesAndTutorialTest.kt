@@ -19,6 +19,22 @@ class UpdatesAndTutorialTest {
     }
 
     @Test
+    fun theDrawerStepIsThereOnlyWhenTheKeyIs() {
+        Tutorial.start(withDrawer = true)
+        assertTrue(Step.DRAWER in Tutorial.steps)
+        Tutorial.saw(Event.TAP_START); Tutorial.saw(Event.TAP_STOP)
+        Tutorial.saw(Event.TAP_START); Tutorial.saw(Event.CANCEL_BUTTON)
+        Tutorial.saw(Event.HOLD_START); Tutorial.saw(Event.HOLD_STOP)
+        Tutorial.saw(Event.HOLD_START); Tutorial.saw(Event.HOLD_CANCEL)
+        Tutorial.saw(Event.UNDO)
+        assertEquals(Step.DRAWER, Tutorial.step)
+        Tutorial.saw(Event.DRAWER_OPEN); Tutorial.saw(Event.DRAWER_CLOSE)
+        assertEquals(Step.FLICK, Tutorial.step)
+        Tutorial.start(withDrawer = false)
+        assertFalse(Step.DRAWER in Tutorial.steps)
+    }
+
+    @Test
     fun theTutorialWalksItsSteps() {
         Tutorial.start()
         assertEquals(Step.TAP, Tutorial.step)

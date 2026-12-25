@@ -17,12 +17,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
+import kaizo.co.WhisperVoiceKeyboard.models.bestSetFor
 import org.junit.Test
 
 class TiersTest {
     @Test
     fun eachTierIsAHearingModelAndATranslatorFromTheCatalog() {
-        assertEquals(listOf("en-ja-mid", "en-ja-high"), TIERS.map { it.id })
+        assertEquals(listOf("en-ja-mid", "en-ja-high"), TIERS.take(2).map { it.id }) // the Japanese sets lead; the Qwen pairs follow
         for (t in TIERS) {
             val (ears, words) = t.parts
             assertFalse("${t.id} hears with a speech model", ears.translator)
@@ -32,8 +34,9 @@ class TiersTest {
             assertTrue("${t.id} needs more memory than either part alone", t.ramMb > ears.ramMb && t.ramMb > words.ramMb)
         }
         // the Japanese tiers share the ears and differ in the translator, the bigger one last
-        assertEquals(1, TIERS.map { it.hearing }.distinct().size)
-        assertEquals(listOf("plamo-3-translate-0.8b", "plamo-3-translate-2b"), TIERS.map { it.translator })
+        val ja = TIERS.filter { it.pair == PAIR_EN_JA }
+        assertEquals(1, ja.map { it.hearing }.distinct().size)
+        assertEquals(listOf("plamo-3-translate-0.8b", "plamo-3-translate-2b"), ja.map { it.translator })
         assertEquals("English \u21c4 Japanese", pairLabel(PAIR_EN_JA))
     }
 
@@ -55,7 +58,8 @@ class TiersTest {
         assertEquals("en-ja-mid", recommendedTier(PAIR_EN_JA, 8)?.id)
         assertEquals("en-ja-high", recommendedTier(PAIR_EN_JA, 12)?.id)
         assertEquals("en-ja-high", recommendedTier(PAIR_EN_JA, 16)?.id)
-        assertNull(recommendedTier("pair:en:pt", 16))
+        assertEquals("en-pt-qwen", recommendedTier("pair:en:pt", 16)?.id) // one set, so it is the steer at any size
+        assertNull(recommendedTier("pair:en:xx", 16))
         // a translator's "Recommended" badge follows the set the phone is steered to
         val big = CATALOG.first { it.id == "plamo-3-translate-2b" }
         val little = CATALOG.first { it.id == "plamo-3-translate-0.8b" }
@@ -120,5 +124,24 @@ class TiersTest {
         assertNull(tierFor(nano, small, "pt"))
         assertNull(tierFor("tdt_ctc-0.6b-ja-q8_0.gguf", small, PAIR_EN_JA))
         assertNull(tierFor(nano, null, PAIR_EN_JA))
+    }
+
+    @Test
+    fun theNewPairsAreCompleteOnlyWithAllTheirParts() {
+        val nano = "cohere-transcribe-2.0-nano-Q8_0.gguf"
+        val qwen = "Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
+        val redux = "redux-packed.gguf"
+        val detector = "lang-id-voxlingua107-ecapa-Q8_0.gguf"
+        // Portuguese: Nano hears, the detector tells two Latin-script sides apart, Qwen3 writes
+        assertNotNull(bestSetFor("pair:en:pt", setOf(nano, qwen, detector), 12))
+        assertNull(bestSetFor("pair:en:pt", setOf(nano, qwen), 12))
+        // Slovene: Redux hears but never says which language, so the detector is a part of the set
+        assertNull(bestSetFor("pair:en:sl", setOf(redux, qwen), 12))
+        assertNotNull(bestSetFor("pair:en:sl", setOf(redux, qwen, detector), 12))
+        assertEquals("lang-id", bestSetFor("pair:en:sl", setOf(redux, qwen, detector), 12)!!.detector)
+        // six pairs beside Japanese, one set each, all on Qwen3 4B
+        val pairs = TIERS.map { it.pair }.distinct()
+        assertEquals(7, pairs.size)
+        for (p in listOf("pt", "es", "fr", "de", "it", "sl")) assertTrue(TIERS.any { it.pair == "pair:en:$p" && it.translator == "qwen3-4b" })
     }
 }
