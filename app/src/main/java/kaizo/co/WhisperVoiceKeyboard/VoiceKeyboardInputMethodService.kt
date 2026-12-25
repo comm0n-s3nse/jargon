@@ -581,7 +581,7 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
             // the last tune never finished: the process was killed or crashed partway. Do not
             // try again, which could loop; use the cautious default instead.
             val safe = Threads.safeDefault(maxThreads)
-            Threads.saveTuned(prefs.edit(), id, safe).remove(Threads.TUNING_STARTED).apply()
+            Threads.savePhone(prefs.edit(), safe).remove(Threads.TUNING_STARTED).apply()
             printMessage("Tuning was interrupted last time; using $safe threads\n")
             return
         }
@@ -606,7 +606,7 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
                 printMessage("tune: $t threads -> $fastest ms\n")
                 fastest
             }
-            Threads.saveTuned(prefs.edit(), id, best).remove(Threads.TUNING_STARTED).apply()
+            Threads.savePhone(prefs.edit(), best).remove(Threads.TUNING_STARTED).apply()
             printMessage("Tuned to $best threads in ${SystemClock.elapsedRealtime() - started} ms\n")
             statusText = getString(R.string.tuned_done, best)
             scope.launch {

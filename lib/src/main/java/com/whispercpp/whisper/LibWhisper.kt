@@ -67,6 +67,12 @@ class WhisperContext private constructor(private var ptr: Long) {
     }
 
     companion object {
+        /**
+         * Microseconds per speech-sized matrix multiply on [nthreads] threads, timed for about
+         * [budgetMs]. Needs no model, so a phone can be tuned before anything is downloaded.
+         */
+        fun benchMatMul(nthreads: Int, budgetMs: Int): Long = WhisperLib.benchMatMul(nthreads, budgetMs)
+
         fun createContextFromFile(filePath: String): WhisperContext {
             val ptr = WhisperLib.initContext(filePath)
             if (ptr == 0L) {
@@ -154,6 +160,7 @@ private class WhisperLib {
         external fun getSystemInfo(): String
         external fun benchMemcpy(nthread: Int): String
         external fun benchGgmlMulMat(nthread: Int): String
+        external fun benchMatMul(nthreads: Int, budgetMs: Int): Long
     }
 }
 

@@ -13,8 +13,13 @@ object Threads {
     // set while a tune is running; still set at the next start means the tune never finished
     const val TUNING_STARTED = "tuning_started"
 
-    // The best thread count depends on the model, so each model keeps its own tuned value and
-    // is timed once, however often you switch between them.
+    // One value for the phone. Measured on a ThinkPhone (2026-12-25), Whisper Tiny, Parakeet Redux
+    // and Cohere Nano all ran fastest on exactly the fast cores and all slowed 2 to 5 times the
+    // moment an efficiency core joined, so the model is not a factor. The welcome screen sets this
+    // without a model; an upgraded install sets it the first time the keyboard tunes.
+    private const val PHONE_TUNED = "tuned_threads_phone"
+
+    // older builds kept one tuned value per model; still read when the phone has none
     private const val TUNED_PREFIX = "tuned_threads_"
 
     // older builds kept a single value for whichever model was tuned last
@@ -49,8 +54,16 @@ object Threads {
     /** What to use when there is no tuned value, or tuning could not finish. */
     fun safeDefault(totalCores: Int): Int = minOf(UNTUNED_DEFAULT, fastCores(totalCores))
 
-    /** The tuned thread count for [modelId], or 0 if that model has not been tuned. */
+    /** The phone's tuned thread count, or 0 if it has not been tuned. */
+    fun tunedPhone(prefs: SharedPreferences): Int = prefs.getInt(PHONE_TUNED, 0)
+
+    fun savePhone(edit: SharedPreferences.Editor, threads: Int): SharedPreferences.Editor =
+        edit.putInt(PHONE_TUNED, threads)
+
+    /** The tuned thread count for [modelId]: the phone's, else the model's own, or 0 if neither. */
     fun tuned(prefs: SharedPreferences, modelId: String): Int {
+        val phone = tunedPhone(prefs)
+        if (phone > 0) return phone
         val own = prefs.getInt(TUNED_PREFIX + modelId, 0)
         if (own > 0) return own
         val legacy = prefs.getInt(LEGACY_TUNED, 0)
@@ -63,7 +76,7 @@ object Threads {
     /** Forgets every model's tuned value, so each is timed again the next time it loads. */
     fun forgetTuned(prefs: SharedPreferences, edit: SharedPreferences.Editor): SharedPreferences.Editor {
         for (key in prefs.all.keys) {
-            if (key.startsWith(TUNED_PREFIX) || key == LEGACY_TUNED || key == LEGACY_TUNED_MODEL) edit.remove(key)
+            if (key.startsWith(TUNED_PREFIX) || key == PHONE_TUNED || key == LEGACY_TUNED || key == LEGACY_TUNED_MODEL) edit.remove(key)
         }
         return edit
     }

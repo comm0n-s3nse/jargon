@@ -7,6 +7,7 @@
 #include <string.h>
 #include "whisper.h"
 #include "ggml.h"
+#include "ggml-cpu.h"
 
 #define UNUSED(x) (void)(x)
 #define TAG "JNI"
@@ -262,4 +263,55 @@ Java_com_whispercpp_whisper_WhisperLib_00024Companion_benchGgmlMulMat(JNIEnv *en
     const char *bench_ggml_mul_mat = whisper_bench_ggml_mul_mat_str(n_threads);
     jstring string = (*env)->NewStringUTF(env, bench_ggml_mul_mat);
     return string;
+}
+
+// Times a pass of speech-sized matrix multiplies with no model loaded: 24 distinct 1024x1024 8-bit
+// weight matrices (27 MB, more than any phone's cache, so the weights stream from memory as a
+// model's do) each multiplied by a 1024x64 activation block, all in one graph, so the threads are
+// started once per pass as they are for a real encoder and not once per multiply. Runs for about
+// budget_ms on n_threads threads and returns microseconds per pass, so the welcome screen can pick
+// the phone's thread count before any model is downloaded. Measured on a ThinkPhone, Whisper Tiny,
+// Parakeet Redux and Cohere Nano all peaked on the same thread count, so this stands in for all.
+JNIEXPORT jlong JNICALL
+Java_com_whispercpp_whisper_WhisperLib_00024Companion_benchMatMul(JNIEnv *env, jobject thiz,
+                                                                   jint n_threads, jint budget_ms) {
+    UNUSED(env);
+    UNUSED(thiz);
+    ggml_time_init();
+    const int N = 1024, M = 64, K = 24;
+    struct ggml_init_params params = {
+        /*.mem_size   =*/ (size_t) 40 * 1024 * 1024,
+        /*.mem_buffer =*/ NULL,
+        /*.no_alloc   =*/ false,
+    };
+    struct ggml_context * ctx = ggml_init(params);
+    if (ctx == NULL) {
+        return -1;
+    }
+    struct ggml_tensor * b = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, N, M);
+    memset(b->data, 0, ggml_nbytes(b));
+    struct ggml_cgraph * gf = ggml_new_graph(ctx);
+    for (int k = 0; k < K; ++k) {
+        struct ggml_tensor * a = ggml_new_tensor_2d(ctx, GGML_TYPE_Q8_0, N, N);
+        memset(a->data, 0, ggml_nbytes(a)); // all-zero weights are valid Q8_0 blocks
+        ggml_build_forward_expand(gf, ggml_mul_mat(ctx, a, b));
+    }
+    struct ggml_cplan plan = ggml_graph_plan(gf, n_threads, NULL);
+    uint8_t * work = NULL;
+    if (plan.work_size > 0) {
+        work = (uint8_t *) malloc(plan.work_size);
+        plan.work_data = work;
+    }
+    ggml_graph_compute(gf, &plan); // warm-up: the first pass pays for page faults and clock ramp-up
+    const int64_t t0 = ggml_time_us();
+    int64_t t1 = t0;
+    int iters = 0;
+    do {
+        ggml_graph_compute(gf, &plan);
+        iters++;
+        t1 = ggml_time_us();
+    } while (t1 - t0 < (int64_t) budget_ms * 1000 || iters < 3);
+    free(work);
+    ggml_free(ctx);
+    return (jlong) ((t1 - t0) / iters);
 }

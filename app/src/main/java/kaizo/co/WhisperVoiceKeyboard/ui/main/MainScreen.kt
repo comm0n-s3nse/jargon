@@ -94,9 +94,17 @@ fun MainScreen(viewModel: MainScreenViewModel, forceWelcome: Boolean = false) {
         TutorialScreen(onDone = { Tutorial.stop() }, onLeave = { Tutorial.stop() })
         return
     }
-    var needsModel by remember { mutableStateOf(forceWelcome || ModelStore(context).list().isEmpty()) }
+    val welcomePrefs = remember {
+        context.getSharedPreferences(context.getString(R.string.preference_file_key), Context.MODE_PRIVATE)
+    }
+    var needsModel by remember {
+        mutableStateOf(forceWelcome || ModelStore(context).list().isEmpty() || !welcomePrefs.getBoolean(WELCOME_SEEN, false))
+    }
     if (needsModel) {
-        WelcomeScreen(onContinue = { needsModel = false })
+        WelcomeScreen(
+            onContinue = { welcomePrefs.edit().putBoolean(WELCOME_SEEN, true).apply(); needsModel = false },
+            rerunTune = forceWelcome
+        )
         return
     }
     if (showAbout) {

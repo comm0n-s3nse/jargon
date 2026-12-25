@@ -79,7 +79,15 @@ it can sit next to the Play or F-Droid app.
   threads run 5 to 50 times slower than 4 on one phone, so the tuner counts only cores near the
   fastest one's speed, treats anything within 10% of the best as a tie (fewest threads wins),
   and, if a tune is ever interrupted, uses a safe default instead of retrying.
-  Each model keeps its own tuned value, so switching models does not tune again.
+  Each model kept its own tuned value until 1.3; see the next item.
+- **One tune per phone, on the welcome screen (1.3).** Whisper Tiny, Parakeet Redux and Cohere Nano
+  timed at 2 to 8 threads on the ThinkPhone all peaked on exactly the fast cores and all slowed 2 to
+  5 times the moment an efficiency core joined, so the thread count is the phone's, not the model's.
+  The welcome screen now sizes the phone up while you watch: a small JNI call times a speech-sized
+  8-bit matrix multiply (no model needed, so it works before any download) through the same picker,
+  a wheel shows the thread count under test and a bar lands per count, longer is faster. The result
+  covers every model; per-model values from older builds are still read when the phone has none.
+  The welcome shows once per install now, bundled model or not, so it can do this for everyone.
 - **Recommended models you can download.** Settings lists four, each with a plain name, its memory
   use and what it is good for: Whisper Tiny (built in), Fluid Speech Mini, Whisper Small, and
   Canary 1B (shown as coming soon: it needs an engine the app does not have yet). Tapping Download

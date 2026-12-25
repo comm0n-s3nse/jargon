@@ -182,6 +182,13 @@
     <string name="welcome_typing_title">Voice typing</string>
     <string name="welcome_typing_body">Speak into any app and it types what you said. For this phone: %1$s, %2$s of memory.</string>
     <string name="welcome_interp_body">Live translation, face to face, with speech. %1$s on the %2$s set, %3$s of memory while it runs.</string>
+    <string name="welcome_has_model">Whisper Tiny is built in so the keyboard types right away. Two ways to go further:</string>
+    <string name="welcome_tune_title">Sizing up this phone</string>
+    <string name="welcome_tune_running">%1$s times its math on this phone\u2019s cores and reads its memory to pick the fastest settings and the Recommended models.</string>
+    <string name="welcome_tune_done">This phone: %1$d threads, %2$d GB of memory</string>
+    <string name="welcome_tune_step">%1$d threads</string>
+    <string name="welcome_tune_step_one">1 thread</string>
+    <string name="welcome_tune_ms">%1$s ms</string>
     <string name="welcome_installed">Installed</string>
     <string name="welcome_more">More choices</string>
     <string name="welcome_continue">Continue</string>
