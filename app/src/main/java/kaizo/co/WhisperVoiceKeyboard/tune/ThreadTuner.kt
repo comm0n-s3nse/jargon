@@ -54,15 +54,25 @@ object Threads {
     /** What to use when there is no tuned value, or tuning could not finish. */
     fun safeDefault(totalCores: Int): Int = minOf(UNTUNED_DEFAULT, fastCores(totalCores))
 
-    /** The phone's tuned thread count, or 0 if it has not been tuned. */
-    fun tunedPhone(prefs: SharedPreferences): Int = prefs.getInt(PHONE_TUNED, 0)
+    /**
+     * The phone's tuned thread count, or 0 if it has not been tuned. A saved count above the fast
+     * cores (a tune taken at a busy moment, by a build before the cap) counts as no tune, so the
+     * phone is timed again rather than living with it.
+     */
+    fun tunedPhone(prefs: SharedPreferences, cap: Int = defaultCap()): Int {
+        val v = prefs.getInt(PHONE_TUNED, 0)
+        return if (v > cap) 0 else v
+    }
+
+    /** The most threads a saved tune may claim: the phone's fast cores. Tests pass their own. */
+    fun defaultCap(): Int = fastCores(Runtime.getRuntime().availableProcessors())
 
     fun savePhone(edit: SharedPreferences.Editor, threads: Int): SharedPreferences.Editor =
         edit.putInt(PHONE_TUNED, threads)
 
     /** The tuned thread count for [modelId]: the phone's, else the model's own, or 0 if neither. */
-    fun tuned(prefs: SharedPreferences, modelId: String): Int {
-        val phone = tunedPhone(prefs)
+    fun tuned(prefs: SharedPreferences, modelId: String, cap: Int = defaultCap()): Int {
+        val phone = tunedPhone(prefs, cap)
         if (phone > 0) return phone
         val own = prefs.getInt(TUNED_PREFIX + modelId, 0)
         if (own > 0) return own
@@ -82,14 +92,14 @@ object Threads {
     }
 
     // an explicit choice in settings wins, then the model's tuned value, then a safe guess
-    fun effective(prefs: SharedPreferences, userKey: String, cores: Int, modelId: String? = null): Int {
+    fun effective(prefs: SharedPreferences, userKey: String, cores: Int, modelId: String? = null, cap: Int = defaultCap()): Int {
         if (prefs.contains(userKey)) return prefs.getInt(userKey, cores).coerceIn(1, cores)
-        val tuned = if (modelId != null) tuned(prefs, modelId) else 0
+        val tuned = if (modelId != null) tuned(prefs, modelId, cap) else 0
         return (if (tuned > 0) tuned else safeDefault(cores)).coerceIn(1, cores)
     }
 
-    fun needsTuning(prefs: SharedPreferences, userKey: String, modelId: String): Boolean =
-        !prefs.contains(userKey) && tuned(prefs, modelId) <= 0
+    fun needsTuning(prefs: SharedPreferences, userKey: String, modelId: String, cap: Int = defaultCap()): Boolean =
+        !prefs.contains(userKey) && tuned(prefs, modelId, cap) <= 0
 }
 
 /** Cores whose top speed (kHz) is within 70% of the fastest core's. */

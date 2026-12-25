@@ -88,6 +88,11 @@ it can sit next to the Play or F-Droid app.
   a wheel shows the thread count under test and a bar lands per count, longer is faster. The result
   covers every model; per-model values from older builds are still read when the phone has none.
   The welcome shows once per install now, bundled model or not, so it can do this for everyone.
+  Caught on the 1.3 upgrade test: the first launch after an install shares the cores with Android's
+  optimizing of the app, and that one busy moment picked 6 threads on a phone whose real answer is 4.
+  So the decision is made among the fast cores only (the efficiency cores were a 2 to 5x cliff on
+  every model measured), each count is timed twice and the better pass counts, and a saved count
+  above the fast cores is treated as no tune.
 - **Copy trimmed after Will's review of 1.3 (2026-12-25).** The settings page is titled Jargon with one
   line under it saying what it is; the Keyboard section's intro is one line; the Interpreter's is
   Will's own sentence alone; Downloads is its own section whose row reads "5 files, 3.7 GB" over

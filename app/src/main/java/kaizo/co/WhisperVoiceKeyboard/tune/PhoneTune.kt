@@ -18,25 +18,41 @@ data class TuneProgress(val steps: List<TuneStep>, val testing: Int?, val done: 
  * fast cores and all fell off the same cliff one efficiency core later, so the model is not a factor.
  */
 object PhoneTune {
-    const val BUDGET_MS = 400
+    // each thread count is timed twice, in two short passes, and the better pass counts: the first
+    // launch after an install shares the cores with Android's own optimizing of the app, and one
+    // busy moment must not pick a thread count the phone will live with
+    const val PASS_MS = 220
 
-    /** Runs the tune, reporting every step as it lands, saves the result and returns it. */
+    /**
+     * Runs the tune, reporting every step as it lands, saves the result and returns it. The
+     * decision is made among the fast cores only: on every phone measured, a thread on an
+     * efficiency core made the real models 2 to 5 times slower, however a short benchmark at a
+     * busy moment may come out. Two counts past the fast cores are timed as well, for the chart.
+     */
     suspend fun run(prefs: SharedPreferences, totalCores: Int, onProgress: (TuneProgress) -> Unit): Int {
         val steps = mutableListOf<TuneStep>()
         var done = 0
         var total = 0
-        // two past the fast cores, so the chart shows the cliff the fast-core filter is there to avoid
-        val cores = minOf(totalCores, Threads.fastCores(totalCores) + 2)
-        val best = pickThreads(cores, { d, t ->
-            done = d; total = t
-            onProgress(TuneProgress(steps.toList(), null, done, total))
-        }) { t ->
+        val fast = Threads.fastCores(totalCores)
+        val extra = (fast + 1..minOf(totalCores, fast + 2)).toList()
+        suspend fun time(t: Int): Long {
             onProgress(TuneProgress(steps.toList(), t, done, total))
-            val us = withContext(Dispatchers.Default) { WhisperContext.benchMatMul(t, BUDGET_MS) }
+            val us = withContext(Dispatchers.Default) {
+                minOf(WhisperContext.benchMatMul(t, PASS_MS), WhisperContext.benchMatMul(t, PASS_MS))
+            }
             steps += TuneStep(t, us)
-            us
+            return us
         }
+        val best = pickThreads(fast, { d, t ->
+            done = d; total = t + extra.size
+            onProgress(TuneProgress(steps.toList(), null, done, total))
+        }) { t -> time(t) }
         Threads.savePhone(prefs.edit(), best).apply()
+        for (t in extra) {
+            time(t)
+            done++
+            onProgress(TuneProgress(steps.toList(), null, done, total))
+        }
         onProgress(TuneProgress(steps.toList(), null, total, total))
         return best
     }

@@ -90,16 +90,17 @@ class PerModelTuningTest {
 
     @Test
     fun thePhonesValueCoversEveryModelAndWinsOverOlderPerModelValues() {
+        // cap = 8: this JVM has no phone clocks to read, so the tests say how many fast cores there are
         val prefs = FakePrefs()
         Threads.saveTuned(prefs.edit(), tiny, 6).apply() // an older build's per-model number
         Threads.savePhone(prefs.edit(), 4).apply()
-        assertEquals(4, Threads.tuned(prefs, tiny))
-        assertEquals(4, Threads.tuned(prefs, fluid)) // a model never seen before needs no tune
-        assertFalse(Threads.needsTuning(prefs, userKey, fluid))
-        assertEquals(4, Threads.effective(prefs, userKey, 8, fluid))
+        assertEquals(4, Threads.tuned(prefs, tiny, cap = 8))
+        assertEquals(4, Threads.tuned(prefs, fluid, cap = 8)) // a model never seen before needs no tune
+        assertFalse(Threads.needsTuning(prefs, userKey, fluid, cap = 8))
+        assertEquals(4, Threads.effective(prefs, userKey, 8, fluid, cap = 8))
         Threads.forgetTuned(prefs, prefs.edit()).apply()
-        assertEquals(0, Threads.tunedPhone(prefs))
-        assertTrue(Threads.needsTuning(prefs, userKey, fluid))
+        assertEquals(0, Threads.tunedPhone(prefs, cap = 8))
+        assertTrue(Threads.needsTuning(prefs, userKey, fluid, cap = 8))
     }
 
     @Test
@@ -108,5 +109,16 @@ class PerModelTuningTest {
         prefs.edit().putInt("tuned_threads", 6).putString("tuned_model", tiny).apply()
         assertEquals(6, Threads.tuned(prefs, tiny))
         assertEquals(0, Threads.tuned(prefs, fluid)) // it was another model's number
+    }
+
+    @Test
+    fun aPhoneValueAboveTheFastCoresCountsAsNoTune() {
+        // a tune taken at a busy moment, or by a build before the cap: timed again, not lived with
+        val prefs = FakePrefs()
+        Threads.savePhone(prefs.edit(), 6).apply()
+        assertEquals(0, Threads.tunedPhone(prefs, cap = 4))
+        assertTrue(Threads.needsTuning(prefs, userKey, tiny, cap = 4))
+        Threads.savePhone(prefs.edit(), 4).apply()
+        assertEquals(4, Threads.tunedPhone(prefs, cap = 4))
     }
 }
