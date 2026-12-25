@@ -116,19 +116,6 @@ val CATALOG = listOf(
         engine = ModelEngine.TRANSCRIBE_CPP,
     ),
     CatalogModel(
-        id = "whisper-small", name = "Whisper Small", by = "OpenAI",
-        file = "ggml-small-q5_1.bin", ramMb = 600,
-        summary = "99 languages, translation (beta); the slowest here",
-        about = "Understands 99 languages. Set Language to the one you want written, and speech " +
-            "in another language comes out translated. Translation quality varies, and it is the " +
-            "slowest model here; Canary 180M Flash is quicker if your languages are among its four.",
-        credit = "Whisper by OpenAI, MIT license, converted for whisper.cpp.",
-        url = "$HF/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
-        sha256 = "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
-        sizeBytes = 190_085_487,
-        translates = true,
-    ),
-    CatalogModel(
         id = "parakeet-ja", name = "Parakeet 0.6B Japanese", by = "NVIDIA",
         file = "tdt_ctc-0.6b-ja-q8_0.gguf", ramMb = PARAKEET_JA_RAM_MB,
         summary = "Japanese only, with punctuation",

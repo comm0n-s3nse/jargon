@@ -255,7 +255,10 @@ See `KAIBOARD.md` in the parent project for the plan these came from.
   stays the pick below that. Parakeet Redux (Moondream, 213 MB, 25 European languages, Portuguese and
   Slovene included, CC-BY-4.0, not NeMo-validated) joins the catalog: 0.36 s for a 4 s English sentence
   on the test phone through parakeet.cpp. A catalog model can now carry the memory range it is
-  recommended for (`recommendedFromGb`, `recommendedBelowGb`).
+  recommended for (`recommendedFromGb`, `recommendedBelowGb`). Whisper Small left the catalog the next
+  day: worse than Cohere Nano on every language they share and four times slower, its 99 languages
+  are better served by Qwen3-ASR 0.6B (30 languages) or Whisper Large v3 Turbo where they matter; an
+  installed copy still runs as a hand-added file.
 
 ## Building
 
