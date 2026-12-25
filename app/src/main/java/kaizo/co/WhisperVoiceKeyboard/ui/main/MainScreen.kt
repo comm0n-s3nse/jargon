@@ -646,7 +646,9 @@ private fun InterpreterCard(pair: String, onOpen: () -> Unit) {
             }
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Text(stringResource(R.string.interp_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text(stringResource(R.string.interp_home_summary, pair), fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                // the set that is loaded on one line, what it does on the next
+                Text(pair, fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(stringResource(R.string.interp_home_modes), fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             FilledTonalButton(onClick = onOpen) { Text(stringResource(R.string.interp_open)) }
         }

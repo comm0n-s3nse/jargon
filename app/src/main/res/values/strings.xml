@@ -130,7 +130,7 @@
     <string name="interp_title">Interpreter</string>
     <string name="back">Back</string>
     <string name="interp_shortcut_long">Open the Interpreter</string>
-    <string name="interp_home_summary">%1$s · Inline · Face-to-face</string>
+    <string name="interp_home_modes">Inline · Face-to-face</string>
     <string name="interp_open">Open</string>
     <string name="interp_face">Face to face</string>
     <string name="interp_face_done">One screen</string>
