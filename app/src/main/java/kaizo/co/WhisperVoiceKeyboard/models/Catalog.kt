@@ -81,7 +81,9 @@ val CATALOG = listOf(
         // 8-bit quantized: 44 MB instead of 78, a fifth faster, 30 MB less memory, same output on test speech
         file = "ggml-tiny.en-q8_0.bin", ramMb = 180, builtIn = true,
         summary = "English only",
-        about = "Small and quick, English only. Built in when the app ships with a model; otherwise the first one to get.",
+        about = "Small and quick, English only; built in when the app ships with a model, so the keyboard " +
+            "works before anything is downloaded. On 71 clips of unscripted street English it made 20.9% " +
+            "word errors, where Parakeet Redux made 11.6% and Cohere Nano 8.5%.",
         credit = "Whisper by OpenAI, MIT license, converted for whisper.cpp.",
         // the same file scripts/fetch-model.sh bundles; a copy built without it downloads it here
         url = "$HF/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en-q8_0.bin",
