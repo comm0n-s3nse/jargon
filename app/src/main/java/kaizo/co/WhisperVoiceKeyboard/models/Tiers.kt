@@ -104,9 +104,12 @@ fun recommendedTier(pair: String, phoneGb: Int): InterpreterTier? {
 /**
  * Whether a model is the one to recommend on a phone with [phoneGb] of memory: a translator that
  * belongs to sets follows the set the phone is steered to, so the badge never contradicts the set
- * rows; any other model keeps the catalog's word.
+ * rows; any other model keeps the catalog's word. On a chip without the 8-bit dot-product
+ * instructions ([gguf] false: parakeet.cpp and transcribe.cpp cannot run there, see
+ * [CpuFeatures.supportsGguf]) only the whisper fallback is recommended, whatever the memory.
  */
-fun CatalogModel.recommendedOn(phoneGb: Int): Boolean {
+fun CatalogModel.recommendedOn(phoneGb: Int, gguf: Boolean = true): Boolean {
+    if (!gguf) return recommendedWithoutGguf
     val sets = TIERS.filter { it.translator == id }
     return if (sets.isEmpty()) recommended && phoneGb >= recommendedFromGb && phoneGb < recommendedBelowGb
     else sets.map { it.pair }.distinct().any { recommendedTier(it, phoneGb)?.translator == id }

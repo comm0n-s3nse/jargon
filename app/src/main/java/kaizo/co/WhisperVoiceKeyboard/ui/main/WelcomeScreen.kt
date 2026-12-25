@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kaizo.co.WhisperVoiceKeyboard.R
+import kaizo.co.WhisperVoiceKeyboard.models.CpuFeatures
 import kaizo.co.WhisperVoiceKeyboard.models.ModelStore
 import kaizo.co.WhisperVoiceKeyboard.models.phoneMemoryGb
 import kaizo.co.WhisperVoiceKeyboard.tune.PhoneTune
@@ -159,6 +160,9 @@ private fun PhoneTuneCard(prefs: SharedPreferences, rerun: Boolean) {
                     )
                     if (running) Text(
                         stringResource(R.string.welcome_tune_running, stringResource(R.string.app_name)),
+                        modifier = Modifier.padding(top = 6.dp), color = onCard
+                    ) else if (!CpuFeatures.supportsGguf()) Text(
+                        stringResource(R.string.welcome_no_dotprod),
                         modifier = Modifier.padding(top = 6.dp), color = onCard
                     )
                 }

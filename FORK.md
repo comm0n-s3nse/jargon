@@ -88,6 +88,11 @@ it can sit next to the Play or F-Droid app.
   a wheel shows the thread count under test and a bar lands per count, longer is faster. The result
   covers every model; per-model values from older builds are still read when the phone has none.
   The welcome shows once per install now, bundled model or not, so it can do this for everyone.
+- **Recommended knows the chip.** The GGUF engines are built for the 8-bit dot-product instructions
+  (`asimddp`, in cores from about 2018 on; budget phones caught up around 2020), and the app already
+  reads the kernel's feature list once to refuse those models on a chip without them. The same read
+  now feeds the recommendation: on such a chip no GGUF model carries the label, Whisper Tiny does, and
+  the welcome's phone card says why. Reading the list is one small file: about 2 ms on the test phone, once per launch.
 - **Recommended models you can download.** Settings lists four, each with a plain name, its memory
   use and what it is good for: Whisper Tiny (built in), Fluid Speech Mini, Whisper Small, and
   Canary 1B (shown as coming soon: it needs an engine the app does not have yet). Tapping Download

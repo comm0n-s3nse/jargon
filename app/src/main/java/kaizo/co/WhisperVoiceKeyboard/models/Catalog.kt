@@ -24,6 +24,7 @@ data class CatalogModel(
     val recommended: Boolean = false, // the one to get, for a phone with the room: said so in its row
     val recommendedFromGb: Int = 0, // recommended only on a phone sold with at least this much memory
     val recommendedBelowGb: Int = Int.MAX_VALUE, // and with less than this: the lighter pick below, the better one above
+    val recommendedWithoutGguf: Boolean = false, // the pick on a chip without the 8-bit dot-product instructions the GGUF engines need
     val hidden: Boolean = false, // not a speech model: never listed or selectable, fetched when a setting needs it
     val languages: List<String> = emptyList(), // what it listens to, for a file whose header does not say
     val translator: Boolean = false, // not a speech model: the text model that translates what one heard
@@ -80,6 +81,7 @@ val CATALOG = listOf(
         id = "whisper-tiny", name = "Whisper Tiny", by = "OpenAI",
         // 8-bit quantized: 44 MB instead of 78, a fifth faster, 30 MB less memory, same output on test speech
         file = "ggml-tiny.en-q8_0.bin", ramMb = 180, builtIn = true,
+        recommendedWithoutGguf = true, // whisper.cpp runs on any chip; the GGUF engines do not
         summary = "English only",
         about = "Small and quick, English only; built in when the app ships with a model, so the keyboard " +
             "works before anything is downloaded. On 71 clips of unscripted street English it made 20.9% " +

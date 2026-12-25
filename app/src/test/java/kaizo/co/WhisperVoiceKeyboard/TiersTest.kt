@@ -73,6 +73,15 @@ class TiersTest {
         assertTrue(nano.recommendedOn(6))
         assertFalse(canary.recommendedOn(16))
         assertTrue(nano.recommendedOn(16))
+        // a chip without the 8-bit dot-product instructions (no asimddp, roughly pre-2019): the GGUF
+        // engines cannot run there, so Whisper Tiny is the pick and nothing else is, whatever the memory
+        val tiny = CATALOG.first { it.id == "whisper-tiny" }
+        assertFalse(tiny.recommendedOn(8))
+        assertTrue(tiny.recommendedOn(8, gguf = false))
+        assertTrue(tiny.recommendedOn(2, gguf = false))
+        assertFalse(nano.recommendedOn(8, gguf = false))
+        assertFalse(canary.recommendedOn(4, gguf = false))
+        assertFalse(little.recommendedOn(8, gguf = false))
         // Canary 180M, the pick before the street-speech shootout of 2026-12-25, is on the shelf
         assertFalse(CATALOG.first { it.id == "canary-180m" }.recommended)
         // memory as sold from what Android reports: the kernel and modem keep a share first

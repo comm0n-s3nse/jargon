@@ -186,6 +186,7 @@
     <string name="welcome_tune_title">Sizing up this phone</string>
     <string name="welcome_tune_running">%1$s times its math on this phone\u2019s cores and reads its memory to pick the fastest settings and the Recommended models.</string>
     <string name="welcome_tune_done">This phone: %1$d threads, %2$d GB of memory</string>
+    <string name="welcome_no_dotprod">This chip predates the 8-bit math instructions the newer models use so Whisper Tiny is the pick here.</string>
     <string name="welcome_tune_step">%1$d threads</string>
     <string name="welcome_tune_step_one">1 thread</string>
     <string name="welcome_tune_ms">%1$s ms</string>

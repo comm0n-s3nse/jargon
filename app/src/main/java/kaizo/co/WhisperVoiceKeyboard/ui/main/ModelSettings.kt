@@ -304,7 +304,7 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
                             when {
                                 !supported -> stringResource(R.string.model_unsupported)
                                 manage -> "${downloadSizeLabel(entry.sizeBytes)} · ${c.summary}"
-                                else -> (if (c.recommendedOn(phoneGb)) stringResource(R.string.model_recommended) + " · " else "") + "${ramLabel(c.ramMb)} · ${c.summary}"
+                                else -> (if (c.recommendedOn(phoneGb, CpuFeatures.supportsGguf())) stringResource(R.string.model_recommended) + " · " else "") + "${ramLabel(c.ramMb)} · ${c.summary}"
                             }
                         )
                     },
@@ -333,7 +333,7 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
                                 !c.downloadable -> c.summary
                                 !supported -> stringResource(R.string.model_unsupported)
                                 manage -> "${downloadSizeLabel(c.sizeBytes)} · ${c.summary}"
-                                else -> (if (c.recommendedOn(phoneGb)) stringResource(R.string.model_recommended) + " · " else "") + "${ramLabel(c.ramMb)} · ${c.summary}"
+                                else -> (if (c.recommendedOn(phoneGb, CpuFeatures.supportsGguf())) stringResource(R.string.model_recommended) + " · " else "") + "${ramLabel(c.ramMb)} · ${c.summary}"
                             }
                         )
                     },
@@ -530,7 +530,7 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
         if (welcome && !showAll) {
             // First run of a copy without models: two doors, each with the pick for this phone and
             // what it costs, instead of the whole list. The picks are the same the list would steer to.
-            val speechPick = CATALOG.firstOrNull { !it.hidden && !it.translator && !it.shelf && it.downloadable && it.recommendedOn(phoneGb) && (!it.needsGguf || CpuFeatures.supportsGguf()) }
+            val speechPick = CATALOG.firstOrNull { !it.hidden && !it.translator && !it.shelf && it.downloadable && it.recommendedOn(phoneGb, CpuFeatures.supportsGguf()) }
                 ?: CATALOG.firstOrNull { !it.hidden && !it.translator && !it.shelf && it.downloadable && (!it.needsGguf || CpuFeatures.supportsGguf()) }
             if (speechPick != null) {
                 val have = installed[speechPick.file] != null
@@ -545,12 +545,16 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
                 val set = recommendedTier(pair, phoneGb) ?: TIERS.first { it.pair == pair }
                 val missing = set.parts.filter { installed[it.file] == null }
                 val progress = set.parts.firstNotNullOfOrNull { p -> rowText[p.id]?.let { "${p.name}: $it" } }
+                // every set is GGUF models through parakeet.cpp, transcribe.cpp and llama.cpp: a chip
+                // without the 8-bit instructions gets the door with the reason and no handle
+                val chipOk = CpuFeatures.supportsGguf()
                 IntentCard(
                     title = stringResource(R.string.interp_title),
                     body = stringResource(R.string.welcome_interp_body, pairLabel(pair), set.name, ramLabel(set.ramMb).removeSuffix(" RAM")),
-                    status = progress ?: if (missing.isEmpty()) stringResource(R.string.welcome_installed) else missing.joinToString(" + ") { downloadSizeLabel(it.sizeBytes) },
-                    action = if (missing.isEmpty() || set.parts.any { it.id in busy }) null else stringResource(R.string.model_get),
-                ) { tierInfo = set }
+                    status = if (!chipOk) stringResource(R.string.model_unsupported)
+                    else progress ?: if (missing.isEmpty()) stringResource(R.string.welcome_installed) else missing.joinToString(" + ") { downloadSizeLabel(it.sizeBytes) },
+                    action = if (!chipOk || missing.isEmpty() || set.parts.any { it.id in busy }) null else stringResource(R.string.model_get),
+                ) { if (chipOk) tierInfo = set }
             }
             TextButton(onClick = { showAll = true }, modifier = Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.welcome_more)) }
         } else if (manage) {

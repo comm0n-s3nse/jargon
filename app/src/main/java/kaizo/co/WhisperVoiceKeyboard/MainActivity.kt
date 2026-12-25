@@ -8,6 +8,7 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import kaizo.co.WhisperVoiceKeyboard.models.CpuFeatures
 import kaizo.co.WhisperVoiceKeyboard.ui.main.MainScreen
 import kaizo.co.WhisperVoiceKeyboard.ui.main.MainScreenViewModel
 import kaizo.co.WhisperVoiceKeyboard.ui.theme.KaiboardTheme
@@ -20,6 +21,7 @@ class MainActivity : ComponentActivity() {
         // debug builds can show the first-run welcome on demand: am start ... --ez welcome true
         val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         val forceWelcome = debuggable && intent.getBooleanExtra("welcome", false)
+        if (debuggable) CpuFeatures.pretendNoGguf = intent.getBooleanExtra("nogguf", false)
         setContent {
             KaiboardTheme {
                 MainScreen(viewModel, forceWelcome)
