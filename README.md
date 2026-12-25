@@ -1,10 +1,10 @@
 # Jargon
 
-A voice typing keyboard for Android that recognizes your speech **on your phone** and can translate
-it. Nothing you say leaves the device; the only thing the app uses the internet for is downloading a
-speech model, after you confirm. Three engines (whisper.cpp, parakeet.cpp, transcribe.cpp), models
-from Whisper Tiny to Canary 1B, spoken punctuation and emoji, and a strip of three keys that do a
-lot: hold, flick and drag.
+Jargon: offline, self-tuning AI voice keyboard with real-time interpreter.
+
+Voice typing for Android, plus the Interpreter: two people, one phone, face to face, each hearing
+the other in their own language. Inline translation works in any text field. Four engines built
+from source (whisper.cpp, parakeet.cpp, transcribe.cpp, llama.cpp).
 
 Jargon is a fork of [Kaiboard](https://github.com/kaisoapbox/kaiboard) by Kai (kaisoapbox), which
 is where the keyboard, its interface and the idea come from. [FORK.md](FORK.md) lists what changed
@@ -15,8 +15,7 @@ and the credits. Published by [comm0n-s3nse](https://github.com/comm0n-s3nse).
 - **GitHub Releases:** `jargon-<version>.apk` has the small English model inside and works the
   moment it is installed; `jargon-<version>-nomodel.apk` is the same app without a model, and
   offers the models to download on first open. Both are arm64, signed with the same key.
-- **F-Droid:** submitted; the listing appears when the recipe is accepted. That copy is the
-  no-model shape.
+- **F-Droid:** not listed yet. That copy will be the no-model shape.
 
 After installing: Settings → System → Keyboards → enable Jargon, then switch to it from your
 keyboard's switcher (on Jargon, flick the enter key up to switch back).
@@ -50,8 +49,9 @@ Kaiboard by [Kai](https://kaisoapbox.com/) (kaisoapbox), BSD 3-Clause; Kai in tu
 [Michael McCulloch](https://github.com/MichaelMcCulloch/WhisperVoiceKeyboard) for the first version
 of the keyboard. Speech recognition by [whisper.cpp](https://github.com/ggerganov/whisper.cpp/),
 [parakeet.cpp](https://github.com/mudler/parakeet.cpp) and
-[transcribe.cpp](https://github.com/handy-computer/transcribe.cpp); models by OpenAI, FluidVoice and
-NVIDIA. The app's About screen lists every license. If Kaiboard has been useful to you, Kai takes
+[transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) and
+[llama.cpp](https://github.com/ggml-org/llama.cpp); models by OpenAI, FluidVoice, NVIDIA, Cohere,
+Moondream, Preferred Networks and Alibaba Cloud. The app's About screen lists every license. If Kaiboard has been useful to you, Kai takes
 support on [Ko-fi](https://ko-fi.com/kaisoapbox).
 
 <details>
