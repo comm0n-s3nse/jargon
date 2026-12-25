@@ -108,8 +108,11 @@ val CATALOG = listOf(
         summary = "English and 4 European languages",
         about = "The small Canary: listens in English, German, Spanish or French and can translate " +
             "between them. On a 2025 phone it finished a minute of dictation half a second after " +
-            "the stop, with cleaner text than Whisper Tiny. The pick for a phone with less than 6 GB " +
-            "of memory; from 6 GB, Cohere Transcribe 2.0 Nano hears more languages and makes fewer mistakes.",
+            "the stop, with cleaner text than Whisper Tiny. One caution from our tests: on recordings of " +
+            "street conversation with crowd noise and hesitations it returned nothing at all for more than " +
+            "half of the 9 to 14 s clips, where Cohere Nano and Parakeet Redux heard every one; short clean " +
+            "sentences are fine. The pick for a phone with less than 6 GB of memory; from 6 GB, Cohere " +
+            "Transcribe 2.0 Nano hears more languages and makes fewer mistakes.",
         recommended = true, recommendedBelowGb = 6,
         credit = "Canary-180M-Flash by NVIDIA, CC BY 4.0, converted for transcribe.cpp by handy-computer.",
         url = "$HF/handy-computer/canary-180m-flash-gguf/resolve/main/canary-180m-flash-Q8_0.gguf",
@@ -164,9 +167,10 @@ val CATALOG = listOf(
         // measured in the speech model pass of 2026-12-24 (kaiboard-out/bench/ears-pass-2026-12-24)
         about = "Moondream's compact remake of NVIDIA's Parakeet 0.6B v3: the same 25 European languages " +
             "in a 213 MB file, with the encoder stored as three-valued weights. On our test phone it heard " +
-            "a four-second English sentence in 0.36 s, as quick as Cohere Nano, and got Portuguese right; " +
-            "parakeet.cpp reports 2.0% word errors on 100 LibriSpeech sentences. It is not validated " +
-            "against NVIDIA's own runtime, and it does not hear Japanese.",
+            "a four-second English sentence in 0.36 s, as quick as Cohere Nano. On 71 clips of unscripted " +
+            "street English it made the same errors as the 941 MB original (11.6% of words against 11.7%; " +
+            "Cohere Nano 8.5%), and on European Portuguese street talk it was within a point of it. Not " +
+            "validated against NVIDIA's own runtime, and it does not hear Japanese.",
         credit = "Parakeet Redux by Moondream, from Parakeet TDT 0.6B v3 by NVIDIA, CC BY 4.0; converted and packed for parakeet.cpp by mudler.",
         url = "$HF/mudler/parakeet-cpp-gguf/resolve/main/redux-packed.gguf",
         sha256 = "574614b9a4d9f72ab202877a7ad6a1f4bf819dd1d27b9d42dfe8cd429fcebdd5",

@@ -261,7 +261,12 @@ See `KAIBOARD.md` in the parent project for the plan these came from.
   installed copy still runs as a hand-added file. Then, on Will's idea, a shelf: `shelf = true` models
   (Whisper Small back, Fluid Speech Mini, Parakeet Japanese, and the full-size Parakeet v3 and Ultra)
   are offered only under "Other models" on the Downloads page and join the Keyboard list once
-  installed, so the featured list stays five rows and nothing is lost.
+  installed, so the featured list stays five rows and nothing is lost. A shootout on unscripted street
+  speech with human subtitles (71 English, 66 European Portuguese clips; the pass's README) put Cohere
+  Nano first in English at 8.5% word errors, Parakeet Ultra first in Portuguese, and Parakeet Redux
+  level with its 941 MB original in both; it also found that Canary 180M Flash returns nothing at all
+  on more than half of such clips (a passage it cannot decode empties the whole clip; not a 0.6.0
+  regression, and Canary 1B does not share it), which its row now says.
 
 ## Building
 
