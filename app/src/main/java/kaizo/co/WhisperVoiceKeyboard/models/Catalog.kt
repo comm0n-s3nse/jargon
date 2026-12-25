@@ -111,9 +111,8 @@ val CATALOG = listOf(
             "the stop, with cleaner text than Whisper Tiny. One caution from our tests: on recordings of " +
             "street conversation with crowd noise and hesitations it returned nothing at all for more than " +
             "half of the 9 to 14 s clips, where Cohere Nano and Parakeet Redux heard every one; short clean " +
-            "sentences are fine. The pick for a phone with less than 6 GB of memory; from 6 GB, Cohere " +
-            "Transcribe 2.0 Nano hears more languages and makes fewer mistakes.",
-        recommended = true, recommendedBelowGb = 6,
+            "sentences are fine. Parakeet Redux, the same size, heard every one of those clips.",
+        shelf = true,
         credit = "Canary-180M-Flash by NVIDIA, CC BY 4.0, converted for transcribe.cpp by handy-computer.",
         url = "$HF/handy-computer/canary-180m-flash-gguf/resolve/main/canary-180m-flash-Q8_0.gguf",
         sha256 = "f942ab746040b531a29ab78ca3afc8dc9564efd8e4c942b5541e53644be9c408",
@@ -149,9 +148,8 @@ val CATALOG = listOf(
             "120 clips of Tokyo and Hokkaido street interviews it heard Japanese better than the Japanese-only " +
             "Parakeet, and nearly as well as the best Japanese model we tried, in two thirds of the time. " +
             "English came out word for word on our test clips. An eight-second sentence took 0.8 s on a " +
-            "2022 phone, and it loads in a blink. On read English it makes a third fewer word errors than " +
-            "Canary 180M (4.1% against 6.0% on FLEURS, handy-computer's verified figures), so it is the " +
-            "pick for a phone with 6 GB of memory or more.",
+            "2022 phone, and it loads in a blink. On 71 clips of unscripted street English it made fewer " +
+            "mistakes than any other model we tried: 8.5% of words, against Parakeet Redux's 11.6%.",
         recommended = true, recommendedFromGb = 6,
         credit = "Cohere Transcribe 2.0 Nano by Cohere, Apache 2.0, converted for transcribe.cpp by handy-computer.",
         url = "$HF/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/main/cohere-transcribe-2.0-nano-Q8_0.gguf",
@@ -171,6 +169,7 @@ val CATALOG = listOf(
             "street English it made the same errors as the 941 MB original (11.6% of words against 11.7%; " +
             "Cohere Nano 8.5%), and on European Portuguese street talk it was within a point of it. Not " +
             "validated against NVIDIA's own runtime, and it does not hear Japanese.",
+        recommended = true, recommendedBelowGb = 6,
         credit = "Parakeet Redux by Moondream, from Parakeet TDT 0.6B v3 by NVIDIA, CC BY 4.0; converted and packed for parakeet.cpp by mudler.",
         url = "$HF/mudler/parakeet-cpp-gguf/resolve/main/redux-packed.gguf",
         sha256 = "574614b9a4d9f72ab202877a7ad6a1f4bf819dd1d27b9d42dfe8cd429fcebdd5",

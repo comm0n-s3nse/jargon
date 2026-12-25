@@ -64,8 +64,8 @@ class TiersTest {
         assertTrue(little.recommendedOn(8))
         assertTrue(big.recommendedOn(12))
         assertFalse(little.recommendedOn(12))
-        // speech models: Canary 180M is the pick below 6 GB, Cohere Nano from 6 GB up, never both
-        val canary = CATALOG.first { it.id == "canary-180m" }
+        // speech models: Parakeet Redux is the pick below 6 GB, Cohere Nano from 6 GB up, never both
+        val canary = CATALOG.first { it.id == "parakeet-redux" }
         val nano = CATALOG.first { it.id == "cohere-transcribe-nano" }
         assertTrue(canary.recommendedOn(4))
         assertFalse(nano.recommendedOn(4))
@@ -73,6 +73,8 @@ class TiersTest {
         assertTrue(nano.recommendedOn(6))
         assertFalse(canary.recommendedOn(16))
         assertTrue(nano.recommendedOn(16))
+        // Canary 180M, the pick before the street-speech shootout of 2026-12-25, is on the shelf
+        assertFalse(CATALOG.first { it.id == "canary-180m" }.recommended)
         // memory as sold from what Android reports: the kernel and modem keep a share first
         assertEquals(8, soldGb(7_459_584L * 1024)) // the ThinkPhone, 8 GB
         assertEquals(6, soldGb(5_700_000L * 1024))

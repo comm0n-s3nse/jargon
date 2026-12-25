@@ -47,7 +47,7 @@ class CatalogTest {
     fun eachModelNamesTheEngineThatRunsIt() {
         assertEquals(ModelEngine.WHISPER_CPP, CATALOG.first { it.id == "whisper-tiny" }.engine)
         // the shelf: kept but not featured, never recommended, never the welcome's pick
-        for (id in listOf("whisper-small", "fluid-speech-mini", "parakeet-ja", "parakeet-v3", "parakeet-ultra")) {
+        for (id in listOf("whisper-small", "fluid-speech-mini", "parakeet-ja", "parakeet-v3", "parakeet-ultra", "canary-180m")) {
             val m = CATALOG.first { it.id == id }
             assertTrue("$id is on the shelf", m.shelf)
             assertFalse("$id is not recommended", m.recommended)

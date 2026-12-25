@@ -103,7 +103,7 @@
     <string name="remove_body">It takes %1$s of storage, and it can be downloaded again.</string>
     <string name="interp_stop_speaking">Stop reading</string>
     <string name="keyboard_header">Keyboard</string>
-    <string name="keyboard_intro">What the keyboard hears with, which language, and what it writes.</string>
+    <string name="keyboard_intro">What the keyboard hears with, which language, and what it writes. Recommended marks the choice for this phone\u2019s memory.</string>
     <string name="models_header">Models on this phone</string>
     <string name="translate_pair_as_interpreter">%1$s, as the Interpreter</string>
     <string name="tier_chosen_note">The Interpreter uses this set now. The keyboard does too whenever Write in is the pair.</string>

@@ -266,7 +266,9 @@ See `KAIBOARD.md` in the parent project for the plan these came from.
   Nano first in English at 8.5% word errors, Parakeet Ultra first in Portuguese, and Parakeet Redux
   level with its 941 MB original in both; it also found that Canary 180M Flash returns nothing at all
   on more than half of such clips (a passage it cannot decode empties the whole clip; not a 0.6.0
-  regression, and Canary 1B does not share it), which its row now says.
+  regression, and Canary 1B does not share it), which its row now says. On those numbers Parakeet
+  Redux became the recommended speech model for phones with less than 6 GB of memory and Canary 180M
+  moved to the shelf; Cohere Nano stays the pick from 6 GB, now on a measured street-speech figure.
 
 ## Building
 
