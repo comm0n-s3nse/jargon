@@ -1006,7 +1006,8 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
                     else -> R.string.notice_nothing_recognized
                 }
                 printMessage("No speech heard\n")
-                showNotice(getString(why))
+                // two words read in a blink; the longer notices keep the usual stay
+                showNotice(getString(why), if (why == R.string.notice_nothing_heard) 1200 else 3200)
                 canTranscribe = true
                 return
             }

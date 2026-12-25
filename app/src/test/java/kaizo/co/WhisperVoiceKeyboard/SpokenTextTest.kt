@@ -103,6 +103,8 @@ class SpokenTextTest {
         assertEquals("Chegamos ao ponto.", SpokenText.punctuation("Chegamos ao ponto.", lang = "pt").text) // "ponto" only alone
         assertEquals(".", SpokenText.punctuation("Ponto.", lang = "pt").text)
         assertEquals("Hi 😉", SpokenText.emoji("Hi wing face")) // what Canary hears
+        assertEquals("That's a wrap 🙂", SpokenText.emoji("That's a wrap smily face")) // Redux's spelling, 2026-12-25
+        assertEquals("That's a wrap 🙂", SpokenText.emoji("That's a wrap smilie face"))
     }
 
     @Test

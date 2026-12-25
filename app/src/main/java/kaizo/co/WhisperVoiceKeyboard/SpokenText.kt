@@ -35,7 +35,7 @@ object SpokenText {
     )
 
     val EMOJI = listOf(
-        SpokenEmoji("smiley face", "smiley face", "🙂"),
+        SpokenEmoji("smiley face", "smil(?:e?y|ie) face", "🙂"), // also "smily", "smilie", as heard
         SpokenEmoji("smiling face", "smiling face", "😊"),
         SpokenEmoji("wink(y) face", "win[kg]y? face", "😉"), // Canary hears "wing face"
         SpokenEmoji("hug face", "hug(?:ging)? face", "🤗"),

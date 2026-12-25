@@ -204,7 +204,10 @@ private fun MainScreen(
                         stringResource(R.string.settings),
                         fontSize = 30.sp, fontWeight = FontWeight.Bold
                     )
-                    Text(stringResource(R.string.settings_tagline), fontSize = 13.sp, lineHeight = 16.sp)
+                    Text(
+                        stringResource(R.string.settings_tagline), fontSize = 13.sp, lineHeight = 16.sp,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 14.dp)
+                    )
                 }
             })
         },
@@ -631,7 +634,7 @@ private fun InterpreterCard(pair: String, onOpen: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clickable(onClick = onOpen)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier

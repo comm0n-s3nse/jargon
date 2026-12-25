@@ -96,6 +96,9 @@ it can sit next to the Play or F-Droid app.
   text: the keyboard decides the case from the text before the cursor, and some editors answer ""
   for text they hold; the answer is now checked against the extracted text and the editor's last
   selection update, so an empty answer with the cursor past the start no longer means a sentence.
+- **Last touches from the same review:** air under the title line; the Interpreter card's line is
+  "English ⇄ Japanese · Inline · Face-to-face" with a little less padding; "Nothing heard" stays
+  1.2 s instead of 3.2; "smily face" and "smilie face" make the emoji too, as the models spell it.
 - **Recommended knows the chip.** The GGUF engines are built for the 8-bit dot-product instructions
   (`asimddp`, in cores from about 2018 on; budget phones caught up around 2020), and the app already
   reads the kernel's feature list once to refuse those models on a chip without them. The same read
