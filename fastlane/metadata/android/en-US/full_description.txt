@@ -1,4 +1,5 @@
 Jargon: offline, self-tuning AI voice keyboard with real-time interpreter.
+Now featuring the latest English → Japanese models.
 
 The Interpreter: two people, one phone, face to face. Each side speaks, the other hears and reads the translation. English ⇄ Japanese.
 
