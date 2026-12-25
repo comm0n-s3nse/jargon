@@ -19,7 +19,8 @@
     <string name="switch_keyboard_button">Switch Keyboard</string>
     <string name="benchmark">Run Benchmark</string>
     <string name="benchmark_description">Benchmarking will take a few minutes.</string>
-    <string name="settings">Jargon Settings</string>
+    <string name="settings">Jargon</string>
+    <string name="settings_tagline">Offline self-tuning AI voice keyboard and real-time interpreter</string>
     <string name="preference_file_key">kaizo.co.WhisperVoiceKeyboard.settings</string>
     <string name="num_threads">num_threads</string>
     <string name="num_threads_option">Num Threads</string>
@@ -88,13 +89,14 @@
     <string name="quick_same">Same</string>
     <string name="translator_header">Translator</string>
     <string name="translate_pair_en_ja">English \u21c4 Japanese</string>
-    <string name="pair_intro">A custom combination of AI models enables live translation, face to face, with speech. Pick a pair; the phone is steered to the quality it has room for.</string>
+    <string name="pair_intro">A custom combination of AI models enables live translation, face to face, with speech.</string>
     <string name="speech_models_header">Speech models</string>
     <string name="translators_header">Translators</string>
     <string name="other_models_header">Other models</string>
     <string name="other_models_intro">Kept, not featured: the full-size Parakeets, and models the list above has outgrown. Once downloaded they appear in the Keyboard list like any other.</string>
     <string name="downloads_title">Downloads</string>
     <string name="downloads_summary">%1$d files, %2$s</string>
+    <string name="downloads_manage">Manage</string>
     <string name="quality_button">Quality</string>
     <string name="quality_title">Quality · %1$s</string>
     <string name="quality_not_downloaded">Not downloaded: %1$s</string>
@@ -103,7 +105,7 @@
     <string name="remove_body">It takes %1$s of storage, and it can be downloaded again.</string>
     <string name="interp_stop_speaking">Stop reading</string>
     <string name="keyboard_header">Keyboard</string>
-    <string name="keyboard_intro">What the keyboard hears with, which language, and what it writes. Recommended marks the choice for this phone\u2019s memory.</string>
+    <string name="keyboard_intro">Choose an AI model for your voice keyboard or stick with Recommended.</string>
     <string name="models_header">Models on this phone</string>
     <string name="translate_pair_as_interpreter">%1$s, as the Interpreter</string>
     <string name="tier_chosen_note">The Interpreter uses this set now. The keyboard does too whenever Write in is the pair.</string>

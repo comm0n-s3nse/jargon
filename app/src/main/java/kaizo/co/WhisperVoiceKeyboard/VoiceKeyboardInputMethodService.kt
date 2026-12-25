@@ -42,6 +42,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -153,6 +154,35 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
         synchronized(editLock) {
             edits.lastOrNull()?.let { if (!stillApplies(it)) edits.clear() }
         }
+        lastSelStart = newSelStart
+    }
+
+    // the editor's own word on where the cursor is, from its last selection update
+    private var lastSelStart = -1
+
+    /**
+     * The text before the cursor. Some editors answer "" to [InputConnection.getTextBeforeCursor] for
+     * text they do hold (seen as a capital letter landing mid-sentence after a tap into the text), so
+     * an empty answer is checked against the extracted text and the editor's last selection update:
+     * null when the editor says nothing but its cursor is not at the start.
+     */
+    private fun textBeforeCursor(n: Int): String? {
+        val ic = currentInputConnection ?: return null
+        val direct = ic.getTextBeforeCursor(n, 0)?.toString()
+        if (!direct.isNullOrEmpty()) return direct
+        val extracted = try {
+            ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 256 }, 0)
+        } catch (e: Exception) {
+            null
+        }
+        val text = extracted?.text?.toString()
+        val sel = extracted?.selectionStart ?: -1
+        if (text != null && sel > 0) return text.substring(0, minOf(sel, text.length)).takeLast(n)
+        if (lastSelStart > 0) {
+            Log.d(LOG_TAG, "editor gave no text before a cursor at $lastSelStart; not a sentence start")
+            return null
+        }
+        return direct
     }
 
     private var keyboardView: VoiceKeyboardView? = null
@@ -1210,7 +1240,7 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
                 recordedFile = file
                 // spacing and capitalization are decided here, before any preview is composing
                 val inputType = currentInputEditorInfo?.inputType ?: 0
-                val before = currentInputConnection.getTextBeforeCursor(64, 0)?.toString()
+                val before = textBeforeCursor(64)
                 val selected = currentInputConnection.getSelectedText(0)?.toString()
                 if (!selected.isNullOrEmpty()) {
                     // replace the highlight as-is: no added spaces

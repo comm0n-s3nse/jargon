@@ -20,7 +20,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // debug builds can show the first-run welcome on demand: am start ... --ez welcome true
         val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        val forceWelcome = debuggable && intent.getBooleanExtra("welcome", false)
+        // a debug copy opens on the welcome every time, tune and all, so it can be looked at;
+        // Continue is the skip. --ez welcome false turns that off for a launch.
+        val forceWelcome = debuggable && intent.getBooleanExtra("welcome", true)
         if (debuggable) CpuFeatures.pretendNoGguf = intent.getBooleanExtra("nogguf", false)
         setContent {
             KaiboardTheme {

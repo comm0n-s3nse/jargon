@@ -88,6 +88,14 @@ it can sit next to the Play or F-Droid app.
   a wheel shows the thread count under test and a bar lands per count, longer is faster. The result
   covers every model; per-model values from older builds are still read when the phone has none.
   The welcome shows once per install now, bundled model or not, so it can do this for everyone.
+- **Copy trimmed after Will's review of 1.3 (2026-12-25).** The settings page is titled Jargon with one
+  line under it saying what it is; the Keyboard section's intro is one line; the Interpreter's is
+  Will's own sentence alone; Downloads is its own section whose row reads "5 files, 3.7 GB" over
+  "Manage". A debug copy opens on the welcome every launch (Continue is the skip; `--ez welcome
+  false` turns it off for a launch). A capital letter landing mid-sentence after a tap into the
+  text: the keyboard decides the case from the text before the cursor, and some editors answer ""
+  for text they hold; the answer is now checked against the extracted text and the editor's last
+  selection update, so an empty answer with the cursor past the start no longer means a sentence.
 - **Recommended knows the chip.** The GGUF engines are built for the 8-bit dot-product instructions
   (`asimddp`, in cores from about 2018 on; budget phones caught up around 2020), and the app already
   reads the kernel's feature list once to refuse those models on a chip without them. The same read

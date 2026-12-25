@@ -197,11 +197,15 @@ private fun MainScreen(
 
     Scaffold(
         topBar = {
+            // the app's full name: Jargon, and on one line under it what it is
             TopAppBar(title = {
-                Text(
-                    stringResource(R.string.settings),
-                    fontSize = 30.sp, fontWeight = FontWeight.Bold
-                )
+                Column {
+                    Text(
+                        stringResource(R.string.settings),
+                        fontSize = 30.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(stringResource(R.string.settings_tagline), fontSize = 13.sp, lineHeight = 16.sp)
+                }
             })
         },
     ) { innerPadding ->

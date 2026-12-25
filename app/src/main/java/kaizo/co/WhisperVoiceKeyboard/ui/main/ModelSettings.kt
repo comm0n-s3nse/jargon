@@ -598,11 +598,12 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
             )
             TIERS.map { it.pair }.distinct().forEach { pairRow(it) }
 
-            // the files themselves live behind one door, with their sizes and a question before removal
+            // the files themselves live behind one door of their own: the count and size, and "Manage"
+            header(R.string.downloads_title)
             val stored = (models + translators).filter { !it.builtIn }
             ListItem(
-                headlineContent = { Text(stringResource(R.string.downloads_title)) },
-                supportingContent = { Text(stringResource(R.string.downloads_summary, stored.size, downloadSizeLabel(stored.sumOf { it.sizeBytes }))) },
+                headlineContent = { Text(stringResource(R.string.downloads_summary, stored.size, downloadSizeLabel(stored.sumOf { it.sizeBytes }))) },
+                supportingContent = { Text(stringResource(R.string.downloads_manage)) },
                 leadingContent = { Icon(Icons.Outlined.Storage, null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Outlined.NavigateNext, null) },
                 modifier = Modifier.clickable(onClick = onManage)
