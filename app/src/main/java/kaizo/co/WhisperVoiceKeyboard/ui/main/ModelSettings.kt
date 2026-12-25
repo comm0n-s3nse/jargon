@@ -530,8 +530,8 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
         if (welcome && !showAll) {
             // First run of a copy without models: two doors, each with the pick for this phone and
             // what it costs, instead of the whole list. The picks are the same the list would steer to.
-            val speechPick = CATALOG.firstOrNull { !it.hidden && !it.translator && it.downloadable && it.recommendedOn(phoneGb) && (!it.needsGguf || CpuFeatures.supportsGguf()) }
-                ?: CATALOG.firstOrNull { !it.hidden && !it.translator && it.downloadable && (!it.needsGguf || CpuFeatures.supportsGguf()) }
+            val speechPick = CATALOG.firstOrNull { !it.hidden && !it.translator && !it.shelf && it.downloadable && it.recommendedOn(phoneGb) && (!it.needsGguf || CpuFeatures.supportsGguf()) }
+                ?: CATALOG.firstOrNull { !it.hidden && !it.translator && !it.shelf && it.downloadable && (!it.needsGguf || CpuFeatures.supportsGguf()) }
             if (speechPick != null) {
                 val have = installed[speechPick.file] != null
                 IntentCard(
@@ -560,6 +560,14 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
             handAddedRows()
             header(R.string.translators_header)
             CATALOG.filter { it.translator }.forEach { catalogRow(it, selectable = false, translatorRow = true) }
+            // the shelf: kept, not featured; a download here then shows in the Keyboard list like any model
+            header(R.string.other_models_header)
+            Text(
+                stringResource(R.string.other_models_intro),
+                fontSize = 14.sp,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+            )
+            CATALOG.filter { it.shelf && installed[it.file] == null }.forEach { catalogRow(it, selectable = false) }
             ListItem(
                 headlineContent = { Text(stringResource(R.string.model_add)) },
                 // slim on purpose: adding a file is for advanced use, and the details are in the dialog
@@ -574,7 +582,7 @@ fun ModelSettings(manage: Boolean = false, welcome: Boolean = false, onManage: (
                 fontSize = 14.sp,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
             )
-            CATALOG.filter { !it.hidden && !it.translator }.forEach { catalogRow(it) }
+            CATALOG.filter { !it.hidden && !it.translator && (!it.shelf || installed[it.file] != null) }.forEach { catalogRow(it) }
             handAddedRows()
             languageRows()
 

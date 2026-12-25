@@ -46,7 +46,13 @@ class CatalogTest {
     @Test
     fun eachModelNamesTheEngineThatRunsIt() {
         assertEquals(ModelEngine.WHISPER_CPP, CATALOG.first { it.id == "whisper-tiny" }.engine)
-        assertNull(CATALOG.firstOrNull { it.id == "whisper-small" }) // trimmed 2026-12-25: worse than Cohere Nano on every shared language
+        // the shelf: kept but not featured, never recommended, never the welcome's pick
+        for (id in listOf("whisper-small", "fluid-speech-mini", "parakeet-ja", "parakeet-v3", "parakeet-ultra")) {
+            val m = CATALOG.first { it.id == id }
+            assertTrue("$id is on the shelf", m.shelf)
+            assertFalse("$id is not recommended", m.recommended)
+        }
+        assertEquals(ModelEngine.PARAKEET_CPP, CATALOG.first { it.id == "parakeet-v3" }.engine)
         assertEquals(ModelEngine.PARAKEET_CPP, CATALOG.first { it.id == "fluid-speech-mini" }.engine)
         assertEquals(ModelEngine.PARAKEET_CPP, CATALOG.first { it.id == "parakeet-ja" }.engine)
         assertEquals(ModelEngine.TRANSCRIBE_CPP, CATALOG.first { it.id == "cohere-transcribe-nano" }.engine)
@@ -67,7 +73,7 @@ class CatalogTest {
 
     @Test
     fun aModelAddedByHandIsRecognizedByItsFileName() {
-        assertNull(catalogFor("ggml-small-q5_1.bin")) // an installed copy still runs, as a hand-added file
+        assertEquals("Whisper Small", catalogFor("ggml-small-q5_1.bin")?.name)
         assertEquals("Fluid Speech Mini", catalogFor("fluid-speech-mini-q2k-q4k.gguf")?.name)
         assertNotNull(catalogFor("ggml-tiny.en-q8_0.bin"))
         assertNull(catalogFor("ggml-base-q5_1.bin"))

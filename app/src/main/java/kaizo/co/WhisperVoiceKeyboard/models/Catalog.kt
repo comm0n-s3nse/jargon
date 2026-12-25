@@ -27,6 +27,7 @@ data class CatalogModel(
     val hidden: Boolean = false, // not a speech model: never listed or selectable, fetched when a setting needs it
     val languages: List<String> = emptyList(), // what it listens to, for a file whose header does not say
     val translator: Boolean = false, // not a speech model: the text model that translates what one heard
+    val shelf: Boolean = false, // kept, not featured: offered only under "Other models" on the Downloads page; once installed, listed like any model
 ) {
     val downloadable get() = url != null
     val needsGguf get() = engine != ModelEngine.WHISPER_CPP
@@ -99,6 +100,7 @@ val CATALOG = listOf(
         sizeBytes = 347_357_184,
         note = "Needs a phone from about 2019 or newer.",
         engine = ModelEngine.PARAKEET_CPP,
+        shelf = true, // beta, and Cohere Nano and Canary cover its languages
     ),
     CatalogModel(
         id = "canary-180m", name = "Canary 180M Flash", by = "NVIDIA",
@@ -131,6 +133,7 @@ val CATALOG = listOf(
         note = "Needs a phone from about 2019 or newer.",
         engine = ModelEngine.PARAKEET_CPP,
         languages = listOf("ja"),
+        shelf = true, // Cohere Nano heard Japanese better on our street-interview clips, in two thirds of the time
     ),
     CatalogModel(
         id = "cohere-transcribe-nano", name = "Cohere Transcribe 2.0 Nano", by = "Cohere",
@@ -171,6 +174,52 @@ val CATALOG = listOf(
         note = "Needs a phone from about 2019 or newer.",
         engine = ModelEngine.PARAKEET_CPP,
         languages = listOf("bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"),
+    ),
+    CatalogModel(
+        id = "parakeet-v3", name = "Parakeet 0.6B v3", by = "NVIDIA",
+        file = "tdt-0.6b-v3-q8_0.gguf", ramMb = PARAKEET_JA_RAM_MB, // the same size as Parakeet Japanese, whose figure was measured; this one was not
+        summary = "The full-size original of Parakeet Redux: 25 European languages, validated by NVIDIA",
+        about = "NVIDIA's Parakeet TDT 0.6B v3, the model Parakeet Redux was made from, at full 8-bit " +
+            "precision: 941 MB for the same 25 European languages, checked against NVIDIA's own runtime. " +
+            "It is what to reach for when a Redux transcript looks doubtful and the phone has the room.",
+        credit = "Parakeet TDT 0.6B v3 by NVIDIA, CC BY 4.0; converted for parakeet.cpp by mudler.",
+        url = "$HF/mudler/parakeet-cpp-gguf/resolve/main/tdt-0.6b-v3-q8_0.gguf",
+        sha256 = "4d69a4a6683f4f2d952bad794c1357ca6eb628027695b4699c5a9ad4cd07d757",
+        sizeBytes = 940_663_680,
+        note = "Needs a phone from about 2019 or newer.",
+        engine = ModelEngine.PARAKEET_CPP,
+        languages = listOf("bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"),
+        shelf = true,
+    ),
+    CatalogModel(
+        id = "parakeet-ultra", name = "Parakeet Ultra", by = "Moondream",
+        file = "ultra-q8_0.gguf", ramMb = PARAKEET_JA_RAM_MB, // as above: not measured itself
+        summary = "Moondream's full-precision retrain of Parakeet v3: a little more accurate, same 942 MB",
+        about = "Parakeet v3 trained further by Moondream at full precision, with a voice-activity head. " +
+            "On handy-computer's verified figures it edges the original in English and Portuguese. Not " +
+            "checked against NVIDIA's runtime. Parakeet Redux is this model with its encoder squeezed to 213 MB.",
+        credit = "Parakeet Ultra by Moondream, from Parakeet TDT 0.6B v3 by NVIDIA, CC BY 4.0; converted for parakeet.cpp by mudler.",
+        url = "$HF/mudler/parakeet-cpp-gguf/resolve/main/ultra-q8_0.gguf",
+        sha256 = "c2fb452a9df468a141012b01c8c168a25ce93f710897c7de6e353c6cc250986a",
+        sizeBytes = 941_517_728,
+        note = "Needs a phone from about 2019 or newer.",
+        engine = ModelEngine.PARAKEET_CPP,
+        languages = listOf("bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"),
+        shelf = true,
+    ),
+    CatalogModel(
+        id = "whisper-small", name = "Whisper Small", by = "OpenAI",
+        file = "ggml-small-q5_1.bin", ramMb = 600,
+        summary = "99 languages; slow, and the models above hear every language they share with it better",
+        about = "Understands 99 languages and can translate speech into English. It is the slowest model " +
+            "here and makes more mistakes than Cohere Nano or Parakeet in every language they share, so it " +
+            "is kept for the languages none of them have.",
+        credit = "Whisper by OpenAI, MIT license, converted for whisper.cpp.",
+        url = "$HF/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+        sha256 = "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+        sizeBytes = 190_085_487,
+        translates = true,
+        shelf = true,
     ),
     CatalogModel(
         id = "plamo-3-translate-2b", name = "PLaMo 3 Translate 2B", by = "Preferred Networks",

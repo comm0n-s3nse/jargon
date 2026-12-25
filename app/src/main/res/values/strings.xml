@@ -91,6 +91,8 @@
     <string name="pair_intro">A custom combination of AI models enables live translation, face to face, with speech. Pick a pair; the phone is steered to the quality it has room for.</string>
     <string name="speech_models_header">Speech models</string>
     <string name="translators_header">Translators</string>
+    <string name="other_models_header">Other models</string>
+    <string name="other_models_intro">Kept, not featured: the full-size Parakeets, and models the list above has outgrown. Once downloaded they appear in the Keyboard list like any other.</string>
     <string name="downloads_title">Downloads</string>
     <string name="downloads_summary">%1$d files, %2$s</string>
     <string name="quality_button">Quality</string>

@@ -258,7 +258,10 @@ See `KAIBOARD.md` in the parent project for the plan these came from.
   recommended for (`recommendedFromGb`, `recommendedBelowGb`). Whisper Small left the catalog the next
   day: worse than Cohere Nano on every language they share and four times slower, its 99 languages
   are better served by Qwen3-ASR 0.6B (30 languages) or Whisper Large v3 Turbo where they matter; an
-  installed copy still runs as a hand-added file.
+  installed copy still runs as a hand-added file. Then, on Will's idea, a shelf: `shelf = true` models
+  (Whisper Small back, Fluid Speech Mini, Parakeet Japanese, and the full-size Parakeet v3 and Ultra)
+  are offered only under "Other models" on the Downloads page and join the Keyboard list once
+  installed, so the featured list stays five rows and nothing is lost.
 
 ## Building
 
