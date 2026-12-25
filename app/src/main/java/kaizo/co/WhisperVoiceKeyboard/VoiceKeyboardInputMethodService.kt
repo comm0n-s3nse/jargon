@@ -1089,7 +1089,13 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
                     text = SpokenText.emoji(text, spokenLang)
                 }
                 if (sharedPref?.getBoolean(getString(R.string.spoken_punctuation), true) != false) {
-                    val spoken = SpokenText.punctuation(text, capitalize = checkBoolPref(R.string.casual_mode) != true, lang = spokenLang)
+                    // the first letter follows the text before the cursor (a continued sentence stays
+                    // lowercase); the spoken-mark pass must not put the capital back
+                    val capitalize = checkBoolPref(R.string.casual_mode) != true
+                    val spoken = SpokenText.punctuation(
+                        text, capitalize = capitalize, lang = spokenLang,
+                        capitalizeFirst = capitalize && sentenceStart != false,
+                    )
                     text = spoken.text
                     attachLeft = spoken.attachLeft && replaced == null
                     if (spoken.bare) {

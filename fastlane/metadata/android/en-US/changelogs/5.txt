@@ -1,0 +1,7 @@
+• Interpreter: live translation face to face with speech, offline. English ⇄ Japanese. A mic per side, the phone reads the other side aloud, fix or scrap a line, hold to copy
+• Inline translation from the keyboard: the twin-arrow key opens a drawer in any text field, type as heard or write in the other language, copy or hear it
+• Parakeet Redux: 25 European languages in 213 MB, recommended below 6 GB. Cohere Transcribe 2.0 Nano recommended from 6 GB
+• The phone sizes itself up on the welcome screen: thread count timed in two seconds with no model, memory read, chip checked. Recommended follows
+• Quality sets per language pair; Downloads page with sizes and an Other models shelf; Remove asks first
+• Measured on 71 clips of unscripted street English: Nano 8.5% word errors, Redux 11.6, Whisper Tiny 20.9. Canary 180M returned nothing on 41 of 71 and moved to the shelf
+• Fixes: a dictation that continues a sentence stays lowercase; "smily face" makes the emoji; the grey band around the keys; 15 mm of clear headroom so a flick up is never clamped

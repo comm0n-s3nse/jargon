@@ -281,8 +281,10 @@ object SpokenText {
      * Spoken punctuation at the start or end becomes the character. Only there: "the period of
      * time" in the middle stays words. [capitalize] starts a new sentence after . ! ? (off in
      * casual mode). [lang] is the language spoken, whose own phrases join the English ones.
+     * [capitalizeFirst] is whether the first letter of the whole text starts a sentence; false when
+     * the dictation continues a sentence (the keyboard decides from the text before the cursor).
      */
-    fun punctuation(text: String, capitalize: Boolean = true, lang: String = "en"): Result {
+    fun punctuation(text: String, capitalize: Boolean = true, lang: String = "en", capitalizeFirst: Boolean = capitalize): Result {
         val r = rules(lang)
         if (r.spaceOnly.matches(text)) return Result(" ", attachLeft = false, bare = true)
         r.only.find(text)?.let { m ->
@@ -292,7 +294,9 @@ object SpokenText {
         var out = r.trailOff.replace(r.joiner.replace(text, "-"), "... ")
         out = endSentences(out, r, capitalize)
         out = r.lineBreak.replace(out) { "\n" }
-        if (capitalize) out = out.split("\n").joinToString("\n") { upperFirst(it) }
+        // every line after a spoken "new line" starts a sentence; the first line only when the
+        // caller says so (it may continue a sentence the cursor sits in the middle of)
+        if (capitalize) out = out.split("\n").mapIndexed { i, line -> if (i == 0 && !capitalizeFirst) line else upperFirst(line) }.joinToString("\n")
         var attachLeft = false
         r.leading.find(out)?.let { m ->
             val p = r.mark(m.groupValues[1])

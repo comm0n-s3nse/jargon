@@ -171,4 +171,14 @@ class SpokenTextTest {
         assertEquals("🙂 see you soon.", SpokenText.emoji("Smiley face, see you soon."))
         assertEquals("Nice, really nice", SpokenText.emoji("Nice, really nice"))
     }
+
+    @Test
+    fun aContinuedSentenceKeepsItsLowercaseThroughThePunctuationPass() {
+        // the keyboard lowercased "and" because the cursor sat mid-sentence; this pass must not undo it
+        assertEquals("and if it looks wrong", SpokenText.punctuation("and if it looks wrong", capitalize = true, capitalizeFirst = false).text)
+        // lines after a spoken "new line" still start sentences
+        assertEquals("and so on\nNext point", SpokenText.punctuation("and so on new line next point", capitalize = true, capitalizeFirst = false).text)
+        // the default is unchanged: a fresh sentence gets its capital
+        assertEquals("And so on", SpokenText.punctuation("and so on", capitalize = true).text)
+    }
 }
