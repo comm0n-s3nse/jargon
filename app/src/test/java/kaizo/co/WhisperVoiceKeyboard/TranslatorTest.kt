@@ -73,4 +73,16 @@ class TranslatorTest {
         // a tag the model may echo after its answer is not part of the translation
         assertEquals("一番近い駅はどこですか？", Translator.clean("一番近い駅はどこですか？<|plamo:tag|>input"))
     }
+
+    @Test
+    fun hyMt3IsAskedTheWayItsCardSays() {
+        assertEquals(Translator.Family.HYMT, Translator.family("hunyuan-dense"))
+        assertEquals(Translator.Family.PLAMO, Translator.family("plamo3"))
+        assertEquals(Translator.Family.CHAT, Translator.family("qwen3"))
+        val p = Translator.hymtPrompt("pt", "Where is the station?")
+        assertTrue(p.startsWith("<\uFF5Chy_begin\u2581of\u2581sentence\uFF5C><\uFF5Chy_User\uFF5C>Translate the following text into Portuguese."))
+        assertTrue(p.endsWith("Where is the station?<\uFF5Chy_Assistant\uFF5C>"))
+        // a stray end token after the answer is dropped
+        assertEquals("Onde fica a estação?", Translator.clean("Onde fica a estação?<\uFF5Chy_place\u2581holder\u2581no\u25812\uFF5C>"))
+    }
 }

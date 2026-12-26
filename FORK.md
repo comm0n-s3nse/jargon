@@ -104,16 +104,19 @@ it can sit next to the Play or F-Droid app.
 - **Last touches from the same review:** air under the title line; the Interpreter card's line is
   "English ⇄ Japanese · Inline · Face-to-face" with a little less padding; "Nothing heard" stays
   1.2 s instead of 3.2; "smily face" and "smilie face" make the emoji too, as the models spell it.
-- **Six more language pairs, on models already shipped (1.4).** English with Portuguese, Spanish,
-  French, German and Italian: Cohere Nano hears both sides, Qwen3 4B writes the other one. English with
-  Slovene: Parakeet Redux hears. Every one of these is two Latin-script languages, which the script
+- **Six more language pairs (1.4).** English with Portuguese, Spanish, French, German and Italian:
+  Cohere Nano hears both sides; English with Slovene: Parakeet Redux hears. Hy-MT3 1.8B, Tencent's
+  small translation model (Apache 2.0, 102 languages, 1.35 GB), writes the other side: in the pass of
+  2026-12-26 (kaiboard-out/bench/translator-pass-2026-12-26) it was level with Qwen3 4B on 40
+  Portuguese travel sentences, 36 right each, in a fifth of the time and half the memory, so Qwen3 4B
+  stays only as a translator to pick by hand. Through the Interpreter on the ThinkPhone: heard in 0.7
+  to 2.2 s, translated in 2.0 to 3.6 s, 2.25 GB peak. Every one of these is two Latin-script languages, which the script
   cannot tell apart as it does Japanese from English, and neither Cohere Nano nor Parakeet says which
   language it heard: in Cohere's prompt the language is an input token, never an output, so there is
   nothing to read. The words decide instead (`LanguageGuess`: each language's commonest short words
   and its telling letters; a pair has only two candidates), with the keyboard's 27 MB audio detector
-  loaded as a fallback for a word or two when it is installed. No set requires the detector. Measured on the ThinkPhone with six Portuguese street clips: heard in
-  2 to 3 s, translated in 5 to 7 s (the first sentence 34 s while Qwen paged in), five of six right,
-  one word wrong; 3.7 GB peak. One set per pair, named for its translator. Settings shows the pairs in use and one
+  loaded as a fallback for a word or two when it is installed. No set requires the detector. One set
+  per pair, named for its translator. Settings shows the pairs in use and one
   "Add a language pair" row for the rest; the Interpreter card's pair line is a menu once more than one
   pair is complete; the keyboard's drawer names whichever pair the Interpreter has.
 - **Tutorial leftovers (1.4).** A step for the twin-arrow key when a set is installed (open the drawer,

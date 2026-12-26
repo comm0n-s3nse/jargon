@@ -64,38 +64,39 @@ val TIERS = listOf(
             "daily use, and a phone with less memory will close it.",
         note = "Needs a phone from about 2019 or newer, with 12 GB of memory to be comfortable; 8 GB is tight.",
     ),
-) + listOf("pt", "es", "fr", "de", "it").map { qwenSet(it, hearing = "cohere-transcribe-nano") } +
+) + listOf("pt", "es", "fr", "de", "it").map { hySet(it, hearing = "cohere-transcribe-nano") } +
     // Parakeet Redux hears Slovene and 24 other European languages
-    qwenSet("sl", hearing = "parakeet-redux")
+    hySet("sl", hearing = "parakeet-redux")
 
 // Measured 2026-12-26 on the ThinkPhone (8 GB): peak resident memory of the app with Cohere Nano, the
-// 27 MB detector and Qwen3 4B loaded, after six Portuguese sentences of 8 to 14 s: 3,704 MB (resident
-// 3.3 GB after). It ran beside the usual apps there, tightly.
-private const val QWEN_SET_RAM_MB = 3700
-private const val QWEN_SET_MIN_GB = 8
-private const val QWEN_SET_FINE_GB = 12
+// 27 MB detector and Hy-MT3 1.8B Q4_K_M loaded, after six Portuguese sentences of 8 to 14 s through the
+// Interpreter: 2,250 MB (2.16 GB resident after). Heard in 0.7 to 2.2 s, translated in 2.0 to 3.6 s.
+private const val HY_SET_RAM_MB = 2250
+private const val HY_SET_MIN_GB = 6
+private const val HY_SET_FINE_GB = 8
 
 /**
- * A pair of English and [lang] translated by Qwen3 4B, the general model already in the catalog. One set
- * per pair for now: the Japanese sets had a bake-off behind them; these have not been through one yet,
- * and their texts say so until they have. Every one of these pairs is two Latin-script languages, which
- * the script cannot tell apart as it does Japanese from English, and neither Cohere Nano nor Parakeet
- * says which language it heard (the language is an input token in Cohere's prompt, never an output;
- * seen 2026-12-26), so the words themselves decide the side (LanguageGuess), with the keyboard's 27 MB
- * audio detector as a fallback when it is installed.
+ * A pair of English and [lang] translated by Hy-MT3 1.8B, Tencent's small translation model. One set
+ * per pair. In the pass of 2026-12-26 (kaiboard-out/bench/translator-pass-2026-12-26) it was level
+ * with Qwen3 4B on 40 Portuguese travel sentences (36 right each) in a fifth of the time and half the
+ * memory; the other five languages have not been through the test. Every one of these pairs is two
+ * Latin-script languages, which the script cannot tell apart as it does Japanese from English, and
+ * neither Cohere Nano nor Parakeet says which language it heard (the language is an input token in
+ * Cohere's prompt, never an output; seen 2026-12-26), so the words themselves decide the side
+ * (LanguageGuess), with the keyboard's 27 MB audio detector as a fallback when it is installed.
  */
-private fun qwenSet(lang: String, hearing: String, detector: String? = null) = InterpreterTier(
-    id = "en-$lang-qwen", pair = "pair:en:$lang", name = "Qwen3 4B",
-    hearing = hearing, translator = "qwen3-4b", detector = detector,
-    ramMb = QWEN_SET_RAM_MB, minGb = QWEN_SET_MIN_GB, fineGb = QWEN_SET_FINE_GB,
-    summary = "Qwen3 4B translates: broad, 5 to 7 s a sentence on a 2022 phone, needs a roomy phone",
-    about = "${catalogById(hearing).name} hears both languages, the words tell them apart, " +
-        "and Qwen3 4B, a general language model, writes the other one. Broader and slower than the " +
-        "Japanese sets: on a 2022 phone it took 5 to 7 s a sentence after 2 to 3 s to hear it, and the " +
-        "first sentence after opening took half a minute while the model paged in. On six Portuguese " +
-        "street sentences it got five right and one word wrong (the grape harvests became dinners); the " +
-        "other languages have not been tried yet. Best with 12 GB of memory; 8 GB is tight.",
-    note = "Needs a phone from about 2019 or newer, with 12 GB of memory to be comfortable; 8 GB is tight.",
+private fun hySet(lang: String, hearing: String) = InterpreterTier(
+    id = "en-$lang-hymt", pair = "pair:en:$lang", name = "Hy-MT3",
+    hearing = hearing, translator = "hy-mt3-1.8b",
+    ramMb = HY_SET_RAM_MB, minGb = HY_SET_MIN_GB, fineGb = HY_SET_FINE_GB,
+    summary = "Hy-MT3 translates: quick, light, 36 of 40 Portuguese test sentences right",
+    about = "${catalogById(hearing).name} hears both languages, the words tell them apart, and Hy-MT3 1.8B, " +
+        "Tencent's small translation model, writes the other one. On 40 Portuguese travel sentences it got " +
+        "36 right, level with the 4B general model we tried, and on a 2022 phone the translation is on " +
+        "screen 2 to 4 s after the hearing, which takes 1 to 2 s. The other languages of these pairs " +
+        "have not been through the test yet. " +
+        "It writes Brazilian Portuguese unless asked otherwise. Comfortable from 8 GB of memory; 6 GB is tight.",
+    note = "Needs a phone from about 2019 or newer, with 8 GB of memory to be comfortable; 6 GB is tight.",
 )
 
 fun tierById(id: String): InterpreterTier? = TIERS.firstOrNull { it.id == id }

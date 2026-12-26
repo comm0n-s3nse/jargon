@@ -52,6 +52,7 @@ private const val COHERE_NANO_RAM_MB = 600
 // peak resident memory of the app process on a OnePlus 15 with only the translator loaded, after two
 // translations: 3.2 GB, less the app's own 0.3 GB (Q4_K_M, 1024-token context, 512 batch, 4 threads)
 private const val QWEN3_4B_RAM_MB = 2900
+private const val HYMT3_RAM_MB = 1600 // llama-server with the weights in memory, ThinkPhone, 2026-12-26: 1,562 MB resident
 // peak resident memory of llama.cpp's server on a ThinkPhone, 40 sentences, Q4_0, 1024-token context,
 // 4 threads: 1.93 GB for the 2B, 0.67 GB for the 0.8B (translator bake-off, 2026-12-22)
 private const val PLAMO_2B_RAM_MB = 1950
@@ -258,6 +259,24 @@ val CATALOG = listOf(
         url = "$HF/pfnet/plamo-3-translate-0.8b-GGUF/resolve/main/plamo-3-translate-0.8b-Q4_0.gguf",
         sha256 = "33deed2822f799de4d15bb03bea1ac40efa7d663d9239ee54cc7f65f5ab92917",
         sizeBytes = 547_543_232,
+        note = "Needs a phone from about 2019 or newer.",
+        engine = ModelEngine.LLAMA_CPP,
+        translator = true,
+    ),
+    CatalogModel(
+        id = "hy-mt3-1.8b", name = "Hy-MT3 1.8B", by = "Tencent",
+        file = "Hy-MT3-1.8B-Q4_K_M.gguf", ramMb = HYMT3_RAM_MB,
+        summary = "Translates between 102 languages; quick and light",
+        // measured in the translator pass of 2026-12-26 (kaiboard-out/bench/translator-pass-2026-12-26)
+        about = "Tencent's small translation model, built for nothing else: 102 languages, Portuguese, Spanish, " +
+            "French, German, Italian and Slovenian among them. On 40 Portuguese travel sentences it got 36 " +
+            "right, the same as Qwen3 4B, in 1.5 s a sentence on a 2022 phone against Qwen's 9, and in " +
+            "half the memory. It writes Brazilian Portuguese unless asked otherwise. For Japanese, PLaMo 3 " +
+            "Translate was better (40 of 40 against 36) and keeps that pair.",
+        credit = "Hy-MT3 by Tencent, Apache 2.0, converted to GGUF by Tencent.",
+        url = "$HF/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q4_K_M.gguf",
+        sha256 = "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942",
+        sizeBytes = 1_348_432_160,
         note = "Needs a phone from about 2019 or newer.",
         engine = ModelEngine.LLAMA_CPP,
         translator = true,

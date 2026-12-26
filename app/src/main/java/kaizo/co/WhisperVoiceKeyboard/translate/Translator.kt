@@ -65,10 +65,24 @@ object Translator {
      * template (Qwen and the like). PLAMO: Preferred Networks' translation models read their own
      * tagged format, which llama.cpp's template function does not know, so the prompt is written here.
      */
-    enum class Family { CHAT, PLAMO }
+    enum class Family { CHAT, PLAMO, HYMT }
 
     /** The prompt family for a GGUF's general.architecture. */
-    fun family(arch: String?): Family = if (arch == "plamo3" || arch == "plamo2") Family.PLAMO else Family.CHAT
+    fun family(arch: String?): Family = when (arch) {
+        "plamo3", "plamo2" -> Family.PLAMO
+        "hunyuan-dense", "hunyuan_v1_dense" -> Family.HYMT
+        else -> Family.CHAT
+    }
+
+    /**
+     * Hy-MT3's prompt (Tencent's translation models): one user turn with the instruction its card
+     * gives, no system prompt; the GGUF does not add the start token, so it is written here. The
+     * model ends its answer with its end token, which stops generation. Ran this way in the bake-offs
+     * of 2026-12-22 and 2026-12-26.
+     */
+    fun hymtPrompt(target: String, text: String): String =
+        "<\uFF5Chy_begin\u2581of\u2581sentence\uFF5C><\uFF5Chy_User\uFF5C>Translate the following text into ${languageName(target)}. " +
+            "Note that you should only output the translated result without any additional explanation:\n\n$text<\uFF5Chy_Assistant\uFF5C>"
 
     /**
      * PLaMo Translate's prompt: a translation record with the input in [source] and the output asked
@@ -93,6 +107,7 @@ object Translator {
                 val src = source ?: if (isCjkText(text)) (if (target == "ja") "zh" else "ja") else "en"
                 llm.completeRaw(plamoPrompt(src, target, text), MAX_TOKENS)
             }
+            Family.HYMT -> llm.completeRaw(hymtPrompt(target, text), MAX_TOKENS)
             Family.CHAT -> llm.complete(systemPrompt(target), text, MAX_TOKENS)
         }
         return clean(reply)
@@ -117,7 +132,8 @@ object Translator {
 
     /** The model's reply stripped of what is not the translation: thinking, a label, quotes, commentary. */
     fun clean(reply: String): String {
-        var s = reply.replace(Regex("""(?s)<think>.*?</think>"""), "").replace(Regex("""<\|plamo:[a-z]+\|>.*"""), "").trim()
+        var s = reply.replace(Regex("""(?s)<think>.*?</think>"""), "").replace(Regex("""<\|plamo:[a-z]+\|>.*"""), "")
+            .replace(Regex("""<\uFF5Chy_[^\uFF5C]*\uFF5C>.*"""), "").trim()
         s = s.replace(Regex("""^(Translation|翻訳)\s*[:：]\s*""", RegexOption.IGNORE_CASE), "")
         // only the first paragraph: anything after a blank line is commentary
         s = s.split(Regex("""\n\s*\n"""))[0].trim()

@@ -58,7 +58,7 @@ class TiersTest {
         assertEquals("en-ja-mid", recommendedTier(PAIR_EN_JA, 8)?.id)
         assertEquals("en-ja-high", recommendedTier(PAIR_EN_JA, 12)?.id)
         assertEquals("en-ja-high", recommendedTier(PAIR_EN_JA, 16)?.id)
-        assertEquals("en-pt-qwen", recommendedTier("pair:en:pt", 16)?.id) // one set, so it is the steer at any size
+        assertEquals("en-pt-hymt", recommendedTier("pair:en:pt", 16)?.id) // one set, so it is the steer at any size
         assertNull(recommendedTier("pair:en:xx", 16))
         // a translator's "Recommended" badge follows the set the phone is steered to
         val big = CATALOG.first { it.id == "plamo-3-translate-2b" }
@@ -129,7 +129,7 @@ class TiersTest {
     @Test
     fun theNewPairsAreCompleteOnlyWithAllTheirParts() {
         val nano = "cohere-transcribe-2.0-nano-Q8_0.gguf"
-        val qwen = "Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
+        val qwen = "Hy-MT3-1.8B-Q4_K_M.gguf" // the pairs' translator since the pass of 2026-12-26
         val redux = "redux-packed.gguf"
         val detector = "lang-id-voxlingua107-ecapa-Q8_0.gguf"
         // Portuguese: Nano hears, the words tell the two Latin-script sides apart, Qwen3 writes
@@ -139,9 +139,9 @@ class TiersTest {
         assertNotNull(bestSetFor("pair:en:sl", setOf(redux, qwen), 12))
         assertNull(bestSetFor("pair:en:sl", setOf(redux, detector), 12))
         assertNull(bestSetFor("pair:en:sl", setOf(redux, qwen), 12)!!.detector)
-        // six pairs beside Japanese, one set each, all on Qwen3 4B
+        // six pairs beside Japanese, one set each, all on Hy-MT3
         val pairs = TIERS.map { it.pair }.distinct()
         assertEquals(7, pairs.size)
-        for (p in listOf("pt", "es", "fr", "de", "it", "sl")) assertTrue(TIERS.any { it.pair == "pair:en:$p" && it.translator == "qwen3-4b" })
+        for (p in listOf("pt", "es", "fr", "de", "it", "sl")) assertTrue(TIERS.any { it.pair == "pair:en:$p" && it.translator == "hy-mt3-1.8b" })
     }
 }
