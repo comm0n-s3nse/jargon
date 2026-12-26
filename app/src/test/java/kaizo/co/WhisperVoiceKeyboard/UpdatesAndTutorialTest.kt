@@ -56,4 +56,19 @@ class UpdatesAndTutorialTest {
         Tutorial.saw(Event.TAP_START)
         assertFalse(Tutorial.active)
     }
+
+    @Test
+    fun theReleaseFileForThisCopyIsTheOneWithOrWithoutTheModel() {
+        val withModel = Updates.Asset("jargon-1.4.apk", 54_000_000, "https://x/jargon-1.4.apk", "aa")
+        val without = Updates.Asset("jargon-1.4-nomodel.apk", 15_000_000, "https://x/jargon-1.4-nomodel.apk", "bb")
+        val r = Updates.Result("v1.4", "https://x", listOf(without, withModel))
+        assertEquals("jargon-1.4.apk", Updates.assetFor(r, bundled = true)?.name)
+        assertEquals("jargon-1.4-nomodel.apk", Updates.assetFor(r, bundled = false)?.name)
+        assertEquals(null, Updates.assetFor(Updates.Result("v1.4", "https://x"), bundled = true))
+        // what was stored survives the round trip
+        val back = Updates.parseAssets(Updates.storeAssets(listOf(withModel, without)))
+        assertEquals(listOf("jargon-1.4.apk", "jargon-1.4-nomodel.apk"), back.map { it.name })
+        assertEquals(54_000_000L, back[0].size)
+        assertEquals("bb", back[1].sha256)
+    }
 }

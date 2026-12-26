@@ -33,6 +33,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import kaizo.co.WhisperVoiceKeyboard.Updater
+import kaizo.co.WhisperVoiceKeyboard.models.ModelStore
+import kaizo.co.WhisperVoiceKeyboard.models.downloadSizeLabel
+import kotlinx.coroutines.delay
 import kaizo.co.WhisperVoiceKeyboard.R
 import java.util.Date
 import java.text.DateFormat
@@ -135,13 +140,7 @@ private val CREDITS = listOf(
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val version = remember {
-        try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
-        } catch (e: Exception) {
-            ""
-        }
-    }
+    val version = remember { Updates.installedVersion(context) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -188,23 +187,52 @@ private fun VersionRow(version: String) {
     )
 }
 
-// Asks GitHub on demand; the result stays until the next check. Installing is a tap on the release page.
+// Asks GitHub on demand; the result stays until the next check. A newer release is downloaded,
+// checked and handed to the system installer from here; the Notes button opens the release page.
 @Composable
 private fun UpdateRow(version: String) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences(context.getString(R.string.preference_file_key), Context.MODE_PRIVATE) }
+    val updater = remember { Updater(context) }
+    val fromFdroid = remember { Updates.installedFromFdroid(context) }
+    val bundled = remember { ModelStore(context).listAll().any { it.builtIn } }
     var checking by remember { mutableStateOf(false) }
     var newer by remember { mutableStateOf(Updates.available(prefs, version)) }
     var status by remember { mutableStateOf<String?>(null) }
+    var state by remember { mutableStateOf<Updater.State>(Updater.State.Idle) }
+    var checked by remember { mutableStateOf<java.io.File?>(null) } // the file that passed its checks
     val checkedAt = prefs.getLong(Updates.AT_KEY, 0)
+    val asset = newer?.let { Updates.assetFor(it, bundled) }
+    val shortVersion = newer?.tag?.removePrefix("v") ?: ""
+
+    // follow a download while this row is on screen; check the file once it has landed
+    LaunchedEffect(asset) {
+        val a = asset ?: return@LaunchedEffect
+        updater.sweep(version)
+        while (true) {
+            val now = updater.poll(a)
+            state = now
+            if (now is Updater.State.Done && checked == null) {
+                status = context.getString(R.string.update_checking_file)
+                val problem = updater.problemWith(now.file, a)
+                status = problem
+                if (problem == null) checked = now.file
+                break
+            }
+            if (now is Updater.State.Failed || now is Updater.State.Idle) break
+            delay(500)
+        }
+    }
+
     ListItem(
         headlineContent = {
             Text(
                 when {
-                    newer != null -> stringResource(R.string.update_available, newer!!.tag.removePrefix("v"))
-                    else -> stringResource(R.string.update_check)
+                    newer == null -> stringResource(R.string.update_check)
+                    checked != null -> stringResource(R.string.update_install, shortVersion)
+                    else -> stringResource(R.string.update_available, shortVersion)
                 }
             )
         },
@@ -212,29 +240,63 @@ private fun UpdateRow(version: String) {
             Text(
                 status ?: when {
                     checking -> stringResource(R.string.update_checking)
-                    newer != null -> stringResource(R.string.update_get)
-                    checkedAt > 0 -> stringResource(R.string.update_none, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(checkedAt)))
-                    else -> stringResource(R.string.update_never)
+                    newer == null && checkedAt > 0 -> stringResource(R.string.update_none, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(checkedAt)))
+                    newer == null -> stringResource(R.string.update_never)
+                    fromFdroid -> stringResource(R.string.update_fdroid)
+                    checked != null && !updater.mayInstall() -> stringResource(R.string.update_allow)
+                    checked != null -> stringResource(R.string.update_install_hint)
+                    state is Updater.State.Running -> stringResource(R.string.update_downloading, shortVersion, (state as Updater.State.Running).percent)
+                    state is Updater.State.Failed -> stringResource(R.string.update_download_failed, (state as Updater.State.Failed).reason)
+                    asset != null -> stringResource(R.string.update_get, downloadSizeLabel(asset.size))
+                    else -> stringResource(R.string.update_get, "")
                 }
             )
         },
-        trailingContent = { Icon(Icons.AutoMirrored.Outlined.NavigateNext, null) },
-        modifier = Modifier.clickable(enabled = !checking) {
+        trailingContent = {
+            if (newer != null) TextButton(onClick = { uriHandler.openUri(newer!!.url) }) { Text(stringResource(R.string.update_notes)) }
+            else Icon(Icons.AutoMirrored.Outlined.NavigateNext, null)
+        },
+        modifier = Modifier.clickable(enabled = !checking && state !is Updater.State.Running) {
             val n = newer
-            if (n != null) {
-                uriHandler.openUri(n.url)
-            } else {
-                checking = true
-                status = null
-                scope.launch {
-                    try {
-                        Updates.check(prefs)
-                        newer = Updates.available(prefs, version)
-                        if (newer == null) status = context.getString(R.string.update_none, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date()))
-                    } catch (e: Exception) {
-                        status = context.getString(R.string.update_failed, e.localizedMessage ?: "")
-                    } finally {
-                        checking = false
+            val file = checked
+            when {
+                n == null -> {
+                    checking = true
+                    status = null
+                    scope.launch {
+                        try {
+                            Updates.check(prefs)
+                            newer = Updates.available(prefs, version)
+                            if (newer == null) status = context.getString(R.string.update_none, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date()))
+                        } catch (e: Exception) {
+                            status = context.getString(R.string.update_failed, e.localizedMessage ?: "")
+                        } finally {
+                            checking = false
+                        }
+                    }
+                }
+                fromFdroid || asset == null -> uriHandler.openUri(n.url)
+                file != null -> if (updater.mayInstall()) updater.install(file) else updater.askPermission()
+                else -> {
+                    status = null
+                    checked = null
+                    updater.start(asset)
+                    state = Updater.State.Running(0)
+                    scope.launch {
+                        // the LaunchedEffect above only runs when the asset changes; poll here for this download
+                        while (true) {
+                            val now = updater.poll(asset)
+                            state = now
+                            if (now is Updater.State.Done) {
+                                status = context.getString(R.string.update_checking_file)
+                                val problem = updater.problemWith(now.file, asset)
+                                status = problem
+                                if (problem == null) checked = now.file
+                                break
+                            }
+                            if (now is Updater.State.Failed || now is Updater.State.Idle) break
+                            delay(500)
+                        }
                     }
                 }
             }

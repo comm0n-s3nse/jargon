@@ -192,7 +192,7 @@ private fun MainScreen(
     var tutorialDone by remember { mutableStateOf(sharedPref.getBoolean(TUTORIAL_DONE_KEY, false)) }
     val showTutorial = !tutorialDone || debuggable
     // the newest release, if a check found one; the daily check runs here, never in the keyboard
-    val installed = remember { try { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "" } catch (e: Exception) { "" } }
+    val installed = remember { Updates.installedVersion(appContext) }
     var update by remember { mutableStateOf(Updates.available(sharedPref, installed)) }
     LaunchedEffect(Unit) {
         if (Updates.due(sharedPref)) {
@@ -291,7 +291,7 @@ private fun MainScreen(
             item { SpokenPunctuationItem(sharedPref) }
             item { SpokenEmojiItem(sharedPref) }
             item { DigitsItem(sharedPref) }
-            if (!installedFromFdroid(appContext)) item { UpdateCheckItem(sharedPref) }
+            if (!Updates.installedFromFdroid(appContext)) item { UpdateCheckItem(sharedPref) }
             item { AppearanceButton(onAppearanceTapped) }
             item { SectionHeader(stringResource(R.string.advanced_header), bp = 4.dp) }
             item {
@@ -605,14 +605,6 @@ private fun DigitsItem(prefs: android.content.SharedPreferences) {
         modifier = Modifier.fillMaxWidth()
     )
 }
-
-// An F-Droid copy is signed by F-Droid: a GitHub APK would not install over it, so no update row there.
-private fun installedFromFdroid(context: android.content.Context): Boolean = try {
-    val pm = context.packageManager
-    val installer = if (android.os.Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(context.packageName).installingPackageName
-    else @Suppress("DEPRECATION") pm.getInstallerPackageName(context.packageName)
-    installer == "org.fdroid.fdroid" || installer == "org.fdroid.basic"
-} catch (e: Exception) { false }
 
 @Composable
 private fun UpdateCheckItem(prefs: android.content.SharedPreferences) {

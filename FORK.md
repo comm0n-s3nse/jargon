@@ -122,6 +122,17 @@ it can sit next to the Play or F-Droid app.
 - **Tutorial leftovers (1.4).** A step for the twin-arrow key when a set is installed (open the drawer,
   close it), the tutorial waits at the bottom of the page once done, "Essential Setup" is "Setup", and
   the title has air around it.
+- **Updates without the browser (1.4).** About's update row now does the whole thing: it asks GitHub
+  for the newest release (as before, only when asked or when the switch is on), downloads the right
+  APK for this copy (with the model inside, or the no-model one) through Android's download manager,
+  checks the file against the SHA-256 GitHub publishes for it and against this copy's own package and
+  signing key, and opens the system installer on it; Android asks once to let Jargon install updates.
+  What goes is the browser, the Downloads folder and the hunt for the right file; the installer's
+  confirmation and Android's own scan remain. The install goes through the install action, which only
+  the package installer answers (a plain view of an APK brought up a chooser with Termux on the test
+  phone). An F-Droid copy keeps its row as a check and a link to the notes. Walked end to end on the
+  test phone from a debug copy pretending to be 1.2: 54 MB in under ten seconds, checksum right,
+  permission page, installer sheet, "App installed", 1.3 running.
 - **Recommended knows the chip.** The GGUF engines are built for the 8-bit dot-product instructions
   (`asimddp`, in cores from about 2018 on; budget phones caught up around 2020), and the app already
   reads the kernel's feature list once to refuse those models on a chip without them. The same read

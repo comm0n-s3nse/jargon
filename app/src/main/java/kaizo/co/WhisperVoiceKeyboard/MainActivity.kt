@@ -24,6 +24,8 @@ class MainActivity : ComponentActivity() {
         // Continue is the skip. --ez welcome false turns that off for a launch.
         val forceWelcome = debuggable && intent.getBooleanExtra("welcome", true)
         if (debuggable) CpuFeatures.pretendNoGguf = intent.getBooleanExtra("nogguf", false)
+        // --es pretend_version 1.2: this copy acts as 1.2 so the update path can be walked end to end
+        if (debuggable) Updates.pretendInstalled = intent.getStringExtra("pretend_version")
         setContent {
             KaiboardTheme {
                 MainScreen(viewModel, forceWelcome)
