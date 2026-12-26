@@ -33,10 +33,11 @@ class TranslatorTest {
         // the side spoken, read from the script, for the marks and the translator's prompt when nothing detected it
         assertEquals("ja", pair.spokenSideOf("甲殻類アレルギーがあります"))
         assertEquals("en", pair.spokenSideOf("I have a shellfish allergy"))
-        assertNull(TranslateSetting.Between("en", "pt").spokenSideOf("Onde fica a estação?"))
-        // a pair with no Japanese or Chinese side cannot be told apart by script
-        assertNull(TranslateSetting.Between("en", "pt").targetFor(null, "Onde fica a estação?"))
+        // a pair with no Japanese or Chinese side is told apart by its words instead (LanguageGuess)
+        assertEquals("pt", TranslateSetting.Between("en", "pt").spokenSideOf("Onde fica a estação de comboios?"))
+        assertEquals("en", TranslateSetting.Between("en", "pt").targetFor(null, "Onde fica a estação de comboios?"))
         assertEquals("pt", TranslateSetting.Between("en", "pt").targetFor("en", "Where is the station?"))
+        assertNull(TranslateSetting.Between("en", "pt").spokenSideOf("Lisboa")) // one name settles nothing
     }
 
     @Test

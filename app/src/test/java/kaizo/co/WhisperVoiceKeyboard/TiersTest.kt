@@ -132,13 +132,13 @@ class TiersTest {
         val qwen = "Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
         val redux = "redux-packed.gguf"
         val detector = "lang-id-voxlingua107-ecapa-Q8_0.gguf"
-        // Portuguese: Nano hears, the detector tells two Latin-script sides apart, Qwen3 writes
-        assertNotNull(bestSetFor("pair:en:pt", setOf(nano, qwen, detector), 12))
-        assertNull(bestSetFor("pair:en:pt", setOf(nano, qwen), 12))
-        // Slovene: Redux hears but never says which language, so the detector is a part of the set
-        assertNull(bestSetFor("pair:en:sl", setOf(redux, qwen), 12))
-        assertNotNull(bestSetFor("pair:en:sl", setOf(redux, qwen, detector), 12))
-        assertEquals("lang-id", bestSetFor("pair:en:sl", setOf(redux, qwen, detector), 12)!!.detector)
+        // Portuguese: Nano hears, the words tell the two Latin-script sides apart, Qwen3 writes
+        assertNotNull(bestSetFor("pair:en:pt", setOf(nano, qwen), 12))
+        assertNull(bestSetFor("pair:en:pt", setOf(nano), 12))
+        // Slovene: Redux hears; no detector is required, the words decide here too
+        assertNotNull(bestSetFor("pair:en:sl", setOf(redux, qwen), 12))
+        assertNull(bestSetFor("pair:en:sl", setOf(redux, detector), 12))
+        assertNull(bestSetFor("pair:en:sl", setOf(redux, qwen), 12)!!.detector)
         // six pairs beside Japanese, one set each, all on Qwen3 4B
         val pairs = TIERS.map { it.pair }.distinct()
         assertEquals(7, pairs.size)

@@ -29,11 +29,13 @@ sealed class TranslateSetting {
 
         /**
          * The side of the pair [text] is in, read from its script: Japanese or Chinese characters
-         * mean the one side of a pair that has one, anything else the other. Null for a pair this
-         * cannot tell apart (two Latin-script languages), which a detector then has to settle.
+         * mean the one side of a pair that has one, anything else the other. For two Latin-script
+         * languages the small words and accented letters decide ([LanguageGuess]); null when they do
+         * not, which a detector or the side expected then has to settle.
          */
         fun spokenSideOf(text: String): String? {
-            val cjkSide = listOf(a, b).singleOrNull { it in CJK_LANGS } ?: return null
+            val cjkSide = listOf(a, b).singleOrNull { it in CJK_LANGS }
+                ?: return LanguageGuess.guess(text, listOf(a, b)) // two Latin-script languages: the words decide
             val otherSide = if (cjkSide == a) b else a
             return if (isCjkText(text)) cjkSide else otherSide
         }

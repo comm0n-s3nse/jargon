@@ -64,13 +64,13 @@ val TIERS = listOf(
             "daily use, and a phone with less memory will close it.",
         note = "Needs a phone from about 2019 or newer, with 12 GB of memory to be comfortable; 8 GB is tight.",
     ),
-) + listOf("pt", "es", "fr", "de", "it").map { qwenSet(it, hearing = "cohere-transcribe-nano", detector = "lang-id") } +
-    // Parakeet Redux hears Slovene and 24 other European languages but never says which
-    qwenSet("sl", hearing = "parakeet-redux", detector = "lang-id")
+) + listOf("pt", "es", "fr", "de", "it").map { qwenSet(it, hearing = "cohere-transcribe-nano") } +
+    // Parakeet Redux hears Slovene and 24 other European languages
+    qwenSet("sl", hearing = "parakeet-redux")
 
 // Measured 2026-12-26 on the ThinkPhone (8 GB): peak resident memory of the app with Cohere Nano, the
-// detector and Qwen3 4B loaded, after six Portuguese sentences of 8 to 14 s: 3,704 MB (resident 3.3 GB
-// after). It ran beside the usual apps there, tightly.
+// 27 MB detector and Qwen3 4B loaded, after six Portuguese sentences of 8 to 14 s: 3,704 MB (resident
+// 3.3 GB after). It ran beside the usual apps there, tightly.
 private const val QWEN_SET_RAM_MB = 3700
 private const val QWEN_SET_MIN_GB = 8
 private const val QWEN_SET_FINE_GB = 12
@@ -79,15 +79,17 @@ private const val QWEN_SET_FINE_GB = 12
  * A pair of English and [lang] translated by Qwen3 4B, the general model already in the catalog. One set
  * per pair for now: the Japanese sets had a bake-off behind them; these have not been through one yet,
  * and their texts say so until they have. Every one of these pairs is two Latin-script languages, which
- * the script cannot tell apart as it does Japanese from English, and Cohere Nano does not report the
- * language it heard through our glue (seen 2026-12-26), so the 27 MB detector is a part of each set.
+ * the script cannot tell apart as it does Japanese from English, and neither Cohere Nano nor Parakeet
+ * says which language it heard (the language is an input token in Cohere's prompt, never an output;
+ * seen 2026-12-26), so the words themselves decide the side (LanguageGuess), with the keyboard's 27 MB
+ * audio detector as a fallback when it is installed.
  */
 private fun qwenSet(lang: String, hearing: String, detector: String? = null) = InterpreterTier(
     id = "en-$lang-qwen", pair = "pair:en:$lang", name = "Qwen3 4B",
     hearing = hearing, translator = "qwen3-4b", detector = detector,
     ramMb = QWEN_SET_RAM_MB, minGb = QWEN_SET_MIN_GB, fineGb = QWEN_SET_FINE_GB,
     summary = "Qwen3 4B translates: broad, 5 to 7 s a sentence on a 2022 phone, needs a roomy phone",
-    about = "${catalogById(hearing).name} hears both languages, a small detector tells them apart, " +
+    about = "${catalogById(hearing).name} hears both languages, the words tell them apart, " +
         "and Qwen3 4B, a general language model, writes the other one. Broader and slower than the " +
         "Japanese sets: on a 2022 phone it took 5 to 7 s a sentence after 2 to 3 s to hear it, and the " +
         "first sentence after opening took half a minute while the model paged in. On six Portuguese " +

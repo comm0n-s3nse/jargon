@@ -107,9 +107,11 @@ it can sit next to the Play or F-Droid app.
 - **Six more language pairs, on models already shipped (1.4).** English with Portuguese, Spanish,
   French, German and Italian: Cohere Nano hears both sides, Qwen3 4B writes the other one. English with
   Slovene: Parakeet Redux hears. Every one of these is two Latin-script languages, which the script
-  cannot tell apart as it does Japanese from English, and Cohere Nano's own language report never
-  reaches us through transcribe.cpp (the command-line tool prints none either), so the 27 MB detector
-  is the third part of each set. Measured on the ThinkPhone with six Portuguese street clips: heard in
+  cannot tell apart as it does Japanese from English, and neither Cohere Nano nor Parakeet says which
+  language it heard: in Cohere's prompt the language is an input token, never an output, so there is
+  nothing to read. The words decide instead (`LanguageGuess`: each language's commonest short words
+  and its telling letters; a pair has only two candidates), with the keyboard's 27 MB audio detector
+  loaded as a fallback for a word or two when it is installed. No set requires the detector. Measured on the ThinkPhone with six Portuguese street clips: heard in
   2 to 3 s, translated in 5 to 7 s (the first sentence 34 s while Qwen paged in), five of six right,
   one word wrong; 3.7 GB peak. One set per pair, named for its translator. Settings shows the pairs in use and one
   "Add a language pair" row for the rest; the Interpreter card's pair line is a menu once more than one

@@ -10,6 +10,7 @@ import kaizo.co.WhisperVoiceKeyboard.models.ModelEntry
 import kaizo.co.WhisperVoiceKeyboard.models.ModelStore
 import kaizo.co.WhisperVoiceKeyboard.models.TRANSLATE_KEY
 import kaizo.co.WhisperVoiceKeyboard.models.InterpreterTier
+import kaizo.co.WhisperVoiceKeyboard.models.LANG_ID_FILE
 import kaizo.co.WhisperVoiceKeyboard.models.catalogById
 import kaizo.co.WhisperVoiceKeyboard.models.interpreterSet
 import kaizo.co.WhisperVoiceKeyboard.translate.TranslateSetting
@@ -91,8 +92,9 @@ object Engines {
                 translator = store.openTranslator(wantedTranslator, Threads.fastCores(cores))
                 translatorModel = wantedTranslator
             }
-            // a speech model that never says which language it heard gets the detector beside it
-            val detectorFile = set.detector?.let { store.installed(catalogById(it).file) }
+            // the words usually say which side spoke; the audio detector, when it is installed for
+            // the keyboard's "I speak: Auto", is loaded as the fallback for a word or two
+            val detectorFile = store.installed(LANG_ID_FILE)
             if (detectorFile != null && langId == null) {
                 status(context.getString(R.string.model_loading))
                 langId = LangIdContext.load(detectorFile.absolutePath)

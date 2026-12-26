@@ -130,6 +130,7 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString(INTERP_SET_KEY, tier.id).putString(TRANSLATOR_KEY, words.id).apply()
         turn = null
         detected = null
+                longestPiece = null
         load()
     }
 
@@ -180,20 +181,28 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // the longest piece of the current recording, for the audio detector when the words do not decide
+    private var longestPiece: FloatArray? = null
+
+    private suspend fun detectorSide(p: TranslateSetting.Between): String? {
+        val d = Engines.langId ?: return null
+        val audio = longestPiece ?: return null
+        return try { d.detect(audio, listOf(p.a, p.b))?.code?.takeIf { it == p.a || it == p.b } } catch (e: Exception) { null }
+    }
+
     private suspend fun recognize(samples: FloatArray): String? {
         val app = getApplication<Application>()
         val engine = Engines.speech ?: return null
         val threads = Threads.effective(prefs, app.getString(R.string.num_threads), Runtime.getRuntime().availableProcessors(), Engines.speechModel?.id)
         val lang = expected ?: detected ?: "auto"
         val heard = Engines.speechLock.withLock { engine.hear(samples, threads, lang, null, vocabulary(), digits()) }
-        // a model that says what language it heard settles it for the rest of the recording; one that
-        // never says (Parakeet) leaves it to the set's detector, among the pair's two languages
+        // a model that says what language it heard settles it for the rest of the recording (Whisper
+        // does; Cohere and Parakeet never say, and the words decide later, see finishTurn)
         if (lang == "auto" && detected == null && samples.size >= LOCK_SAMPLES) {
             val p = pair
-            val said = heard.language
-                ?: p?.let { pp -> Engines.langId?.let { d -> try { d.detect(samples, listOf(pp.a, pp.b))?.code } catch (e: Exception) { null } } }
-            said?.takeIf { p == null || it == p.a || it == p.b }?.let { detected = it }
+            heard.language?.takeIf { p == null || it == p.a || it == p.b }?.let { detected = it }
         }
+        if (samples.size > (longestPiece?.size ?: 0)) longestPiece = samples
         return heard.text.trim()
             .replace(Regex("""\[[-_a-zA-Z0-9 ]*]"""), "")
             .replace(Regex("""\*[-_a-zA-Z0-9 ]*\*"""), "")
@@ -237,7 +246,9 @@ class InterpreterSession(app: Application) : AndroidViewModel(app) {
     private suspend fun finishTurn(heard: String) {
         val app = getApplication<Application>()
         val p = pair ?: return
-        val spoken = detected ?: p.spokenSideOf(heard) ?: expected
+        // which side spoke: the model's own word, else the words themselves, else the audio detector
+        // when one is loaded, else the side this microphone expected
+        val spoken = detected ?: p.spokenSideOf(heard) ?: detectorSide(p) ?: expected
         val target = p.targetFor(spoken, heard)
         val id = ++turnCount
         turn = Turn(heard, spoken, null, target, id)
