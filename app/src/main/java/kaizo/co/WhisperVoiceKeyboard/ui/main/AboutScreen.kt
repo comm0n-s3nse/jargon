@@ -197,7 +197,9 @@ private fun UpdateRow(version: String) {
     val prefs = remember { context.getSharedPreferences(context.getString(R.string.preference_file_key), Context.MODE_PRIVATE) }
     val updater = remember { Updater(context) }
     val fromFdroid = remember { Updates.installedFromFdroid(context) }
-    val bundled = remember { ModelStore(context).listAll().any { it.builtIn } }
+    // the 54 MB file only for a copy whose packed model has not been unpacked yet (a 1.3 copy's one step up);
+    // every copy after that, and every no-model copy, takes the 15 MB one
+    val bundled = remember { ModelStore(context).needsBundledUpdate() }
     var checking by remember { mutableStateOf(false) }
     var newer by remember { mutableStateOf(Updates.available(prefs, version)) }
     var status by remember { mutableStateOf<String?>(null) }

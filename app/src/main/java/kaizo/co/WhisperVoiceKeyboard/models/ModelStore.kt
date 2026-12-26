@@ -185,21 +185,49 @@ class ModelStore(private val context: Context) {
     /** An installed file by name, hidden helpers included, or null. */
     fun installed(fileName: String): File? = File(dir, fileName).takeIf { it.isFile }
 
+    /** The names of the models packed inside this copy of the app (none in the no-model build). */
+    private fun bundledNames(): List<String> =
+        (context.assets.list("models") ?: emptyArray()).filter { it.endsWith(".bin") || it.endsWith(".gguf") }
+
+    /**
+     * Copies the models packed inside the app into the model folder, once, so they live beside the
+     * downloaded ones and survive an update by the small no-model APK (which is then the only update
+     * anyone needs: 15 MB instead of 54). Cheap when there is nothing to do.
+     */
+    fun unpackBundled() {
+        for (name in bundledNames()) {
+            val target = File(dir, name)
+            if (target.isFile && target.length() == assetSize(name)) continue
+            val tmp = File(dir, "$name.unpack")
+            try {
+                context.assets.open("models/$name").use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                if (!tmp.renameTo(target)) throw java.io.IOException("could not place $name")
+            } catch (e: Exception) {
+                tmp.delete()
+            }
+        }
+    }
+
+    /** Whether an update must bring the model along: a packed model this copy has not unpacked yet. */
+    fun needsBundledUpdate(): Boolean = bundledNames().any { !File(dir, it).isFile }
+
     fun listAll(): List<ModelEntry> {
-        val bundled = (context.assets.list("models") ?: emptyArray())
-            .filter { it.endsWith(".bin") || it.endsWith(".gguf") }
-            .map { ModelEntry("asset:$it", it, assetSize(it), builtIn = true) }
         val added = dir.listFiles { f -> f.isFile && (f.name.endsWith(".bin") || f.name.endsWith(".gguf")) }
             .orEmpty().sortedBy { it.name }
             .mapNotNull { f ->
                 val info = headerOf(f)
                 val engine = engineFor(f.name, info) ?: return@mapNotNull null // not a model we can run
+                // the unpacked copy of the model the app ships with keeps its built-in standing
+                val builtIn = CATALOG.any { it.builtIn && it.file == f.name }
                 ModelEntry(
-                    "file:${f.name}", f.name, f.length(), builtIn = false, engine = engine,
+                    "file:${f.name}", f.name, f.length(), builtIn = builtIn, engine = engine,
                     arch = info?.architecture, languages = languagesOf(f.name, info)
                 )
             }
-        return bundled + added
+        // a packed model shows as an asset only until it has been unpacked
+        val onlyPacked = bundledNames().filter { name -> added.none { it.fileName == name } }
+            .map { ModelEntry("asset:$it", it, assetSize(it), builtIn = true) }
+        return onlyPacked + added.filter { it.builtIn } + added.filter { !it.builtIn }
     }
 
     // GGUF headers are read once per file, not on every redraw of the settings screen
@@ -237,12 +265,12 @@ class ModelStore(private val context: Context) {
     fun openTranslator(entry: ModelEntry, threads: Int): LlmContext =
         LlmContext.load(File(dir, entry.fileName).absolutePath, threads)
 
-    fun openWhisper(entry: ModelEntry): WhisperContext =
-        if (entry.builtIn) {
-            WhisperContext.createContextFromAsset(context.assets, "models/${entry.fileName}")
-        } else {
-            WhisperContext.createContextFromFile(File(dir, entry.fileName).absolutePath)
-        }
+    fun openWhisper(entry: ModelEntry): WhisperContext {
+        val file = File(dir, entry.fileName)
+        // the built-in model is a file once unpacked (and the only copy after a small update); the asset until then
+        return if (file.isFile) WhisperContext.createContextFromFile(file.absolutePath)
+        else WhisperContext.createContextFromAsset(context.assets, "models/${entry.fileName}")
+    }
 
     fun remove(entry: ModelEntry) {
         if (!entry.builtIn) File(dir, entry.fileName).delete()

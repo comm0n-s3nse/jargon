@@ -132,7 +132,11 @@ it can sit next to the Play or F-Droid app.
   the package installer answers (a plain view of an APK brought up a chooser with Termux on the test
   phone). An F-Droid copy keeps its row as a check and a link to the notes. Walked end to end on the
   test phone from a debug copy pretending to be 1.2: 54 MB in under ten seconds, checksum right,
-  permission page, installer sheet, "App installed", 1.3 running.
+  permission page, installer sheet, "App installed", 1.3 running. Will's follow-up: the model packed
+  inside the app now moves to the model folder on first run (`ModelStore.unpackBundled`), where it
+  keeps its built-in standing beside the downloaded models, so from 1.4 on every update is the 15 MB
+  no-model APK for everyone; only a 1.3 copy's one step to 1.4 still takes the 54 MB file, since 1.3
+  never unpacked and would otherwise lose Whisper Tiny.
 - **Recommended knows the chip.** The GGUF engines are built for the 8-bit dot-product instructions
   (`asimddp`, in cores from about 2018 on; budget phones caught up around 2020), and the app already
   reads the kernel's feature list once to refuse those models on a chip without them. The same read

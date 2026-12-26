@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import kaizo.co.WhisperVoiceKeyboard.models.CpuFeatures
+import kaizo.co.WhisperVoiceKeyboard.models.ModelStore
 import kaizo.co.WhisperVoiceKeyboard.ui.main.MainScreen
 import kaizo.co.WhisperVoiceKeyboard.ui.main.MainScreenViewModel
 import kaizo.co.WhisperVoiceKeyboard.ui.theme.KaiboardTheme
@@ -26,6 +27,8 @@ class MainActivity : ComponentActivity() {
         if (debuggable) CpuFeatures.pretendNoGguf = intent.getBooleanExtra("nogguf", false)
         // --es pretend_version 1.2: this copy acts as 1.2 so the update path can be walked end to end
         if (debuggable) Updates.pretendInstalled = intent.getStringExtra("pretend_version")
+        // the model packed inside the app moves to the model folder once, so updates can be the small APK
+        kotlin.concurrent.thread(name = "unpack") { try { ModelStore(this).unpackBundled() } catch (e: Exception) { } }
         setContent {
             KaiboardTheme {
                 MainScreen(viewModel, forceWelcome)

@@ -242,6 +242,8 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
 
         scope.launch {
             printSystemInfo()
+            // the packed model moves to the model folder once (see ModelStore.unpackBundled)
+            withContext(Dispatchers.IO) { try { ModelStore(application).unpackBundled() } catch (e: Exception) { } }
             loadData()
         }
     }
