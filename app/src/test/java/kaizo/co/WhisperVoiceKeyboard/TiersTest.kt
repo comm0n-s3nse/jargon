@@ -24,7 +24,7 @@ import org.junit.Test
 class TiersTest {
     @Test
     fun eachTierIsAHearingModelAndATranslatorFromTheCatalog() {
-        assertEquals(listOf("en-ja-mid", "en-ja-high"), TIERS.take(2).map { it.id }) // the Japanese sets lead; the Qwen pairs follow
+        assertEquals(listOf("en-ja-light", "en-ja-mid", "en-ja-high"), TIERS.take(3).map { it.id }) // the Japanese sets lead, lightest first
         for (t in TIERS) {
             val (ears, words) = t.parts
             assertFalse("${t.id} hears with a speech model", ears.translator)
@@ -35,8 +35,8 @@ class TiersTest {
         }
         // the Japanese tiers share the ears and differ in the translator, the bigger one last
         val ja = TIERS.filter { it.pair == PAIR_EN_JA }
-        assertEquals(1, ja.map { it.hearing }.distinct().size)
-        assertEquals(listOf("plamo-3-translate-0.8b", "plamo-3-translate-2b"), ja.map { it.translator })
+        assertEquals(listOf("kirinki-global", "cohere-transcribe-nano", "cohere-transcribe-nano"), ja.map { it.hearing })
+        assertEquals(listOf("plamo-3-translate-0.8b", "plamo-3-translate-0.8b", "plamo-3-translate-2b"), ja.map { it.translator })
         assertEquals("English \u21c4 Japanese", pairLabel(PAIR_EN_JA))
     }
 
@@ -53,7 +53,8 @@ class TiersTest {
         assertEquals(TierFit.TIGHT, high.fitOn(8)) // an 8 GB phone is steered to the lighter set
         assertEquals(TierFit.FINE, high.fitOn(12))
         assertEquals(TierFit.FINE, high.fitOn(16))
-        assertEquals("en-ja-mid", recommendedTier(PAIR_EN_JA, 4)?.id) // the lightest when none is comfortable
+        assertEquals("en-ja-light", recommendedTier(PAIR_EN_JA, 4)?.id) // the Light set is comfortable from 4 GB; Mid from 6
+        assertEquals("en-ja-light", recommendedTier(PAIR_EN_JA, 2)?.id) // the lightest when none is comfortable
         assertEquals("en-ja-mid", recommendedTier(PAIR_EN_JA, 6)?.id)
         assertEquals("en-ja-mid", recommendedTier(PAIR_EN_JA, 8)?.id)
         assertEquals("en-ja-high", recommendedTier(PAIR_EN_JA, 12)?.id)

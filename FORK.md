@@ -147,8 +147,12 @@ it can sit next to the Play or F-Droid app.
   kernels, which NDK 25's compiler does not honour, so the module raises the baseline to fp16 and
   dot-product, which every phone that runs the GGUF engines has (the same check gates both). The
   download is a zip around the file, so the downloader learned to look inside one. Kirinki takes no
-  vocabulary; fillers are kept (its verbatim mode), as elsewhere. Not recommended anywhere yet: the
-  in-app numbers come first.
+  vocabulary; fillers are kept (its verbatim mode), as elsewhere. Through the app's own engine it
+  runs at the command-line tool's speed (0.75 to 0.9 s per 13 s clip, 4 threads) with a 513 MB
+  fresh-process peak against Nano's 830. A Light English ⇄ Japanese set (Kirinki + PLaMo 0.8B)
+  measured 1.15 GB peak against the Mid set's 1.44, hearing Japanese in 0.4 to 0.9 s and English in
+  0.8 to 0.9 s; it is the steer for phones of 4 and 5 GB. No Recommended label on the model itself
+  yet: that is Will's call with the numbers in front of him.
 - **Recommended knows the chip.** The GGUF engines are built for the 8-bit dot-product instructions
   (`asimddp`, in cores from about 2018 on; budget phones caught up around 2020), and the app already
   reads the kernel's feature list once to refuse those models on a chip without them. The same read

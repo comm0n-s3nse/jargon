@@ -40,7 +40,27 @@ private const val EN_JA_HIGH_FINE_GB = 12
 
 // The PLaMo figures are from the translator bake-off of 2026-12-22 (kaiboard-out/bench/translator-bakeoff-2026-12-22):
 // 40 spoken travel sentences, hand-scored, timed on a ThinkPhone (2022) at 4 threads.
+// Measured 2026-12-29 on the ThinkPhone through the Interpreter: peak resident memory of the app with
+// Kirinki Global and PLaMo 0.8B loaded after three Japanese and three English clips of 6 to 14 s:
+// 1,154 MB (1.10 GB resident after). Heard in 0.4 to 0.9 s, translated in 0.5 s (to English) and
+// 0.9 to 1.0 s (to Japanese).
+private const val EN_JA_LIGHT_RAM_MB = 1150
+private const val EN_JA_LIGHT_MIN_GB = 3
+private const val EN_JA_LIGHT_FINE_GB = 4
+
 val TIERS = listOf(
+    InterpreterTier(
+        id = "en-ja-light", pair = PAIR_EN_JA, name = "Light",
+        hearing = "kirinki-global", translator = "plamo-3-translate-0.8b",
+        ramMb = EN_JA_LIGHT_RAM_MB, minGb = EN_JA_LIGHT_MIN_GB, fineGb = EN_JA_LIGHT_FINE_GB,
+        summary = "Kirinki hears, PLaMo 0.8B translates: the lightest set, about 1.2 GB while it runs",
+        about = "The lightest set: Kirinki Global, Cohere Nano distilled into 139 MB, hears both sides and tells " +
+            "them apart, and PLaMo 3 Translate 0.8B writes the other one. On our clips Kirinki heard Japanese a " +
+            "touch better than Nano and English a point worse. On a 2022 phone a 12-second Japanese sentence " +
+            "was heard in 0.7 s and in English 0.5 s later; English into Japanese took 0.9 s and 1.0 s. " +
+            "About 1.2 GB of memory while it runs, a third less than the Mid set. Comfortable from 4 GB.",
+        note = "Needs a phone from about 2019 or newer.",
+    ),
     InterpreterTier(
         id = "en-ja-mid", pair = PAIR_EN_JA, name = "Mid quality",
         hearing = "cohere-transcribe-nano", translator = "plamo-3-translate-0.8b",
