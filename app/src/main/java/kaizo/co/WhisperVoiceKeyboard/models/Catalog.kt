@@ -179,6 +179,7 @@ val CATALOG = listOf(
         url = "$HF/FeanorLabs/Kirinki-Global/resolve/main/portable/kirinki-global-v1.zip",
         sha256 = "d306e155b15787e1377e360eee16c978c4688ed9dd666cf6cd9229a87d32049e", // of the .kbin inside, as its manifest states
         sizeBytes = 138_551_104,
+        recommended = true, recommendedBelowGb = 6, // Will's call, 2026-12-29: Nano's quality at a quarter of the memory
         note = "Needs a phone from about 2019 or newer.",
         engine = ModelEngine.KIRINKI,
         languages = listOf("en", "es", "fr", "de", "it", "pt", "pl", "zh", "ja", "ko", "ar", "vi"),
@@ -194,7 +195,6 @@ val CATALOG = listOf(
             "street English it made the same errors as the 941 MB original (11.6% of words against 11.7%; " +
             "Cohere Nano 8.5%), and on European Portuguese street talk it was within a point of it. Not " +
             "validated against NVIDIA's own runtime, and it does not hear Japanese.",
-        recommended = true, recommendedBelowGb = 6,
         credit = "Parakeet Redux by Moondream, from Parakeet TDT 0.6B v3 by NVIDIA, CC BY 4.0; converted and packed for parakeet.cpp by mudler.",
         url = "$HF/mudler/parakeet-cpp-gguf/resolve/main/redux-packed.gguf",
         sha256 = "574614b9a4d9f72ab202877a7ad6a1f4bf819dd1d27b9d42dfe8cd429fcebdd5",

@@ -151,8 +151,9 @@ it can sit next to the Play or F-Droid app.
   runs at the command-line tool's speed (0.75 to 0.9 s per 13 s clip, 4 threads) with a 513 MB
   fresh-process peak against Nano's 830. A Light English ⇄ Japanese set (Kirinki + PLaMo 0.8B)
   measured 1.15 GB peak against the Mid set's 1.44, hearing Japanese in 0.4 to 0.9 s and English in
-  0.8 to 0.9 s; it is the steer for phones of 4 and 5 GB. No Recommended label on the model itself
-  yet: that is Will's call with the numbers in front of him.
+  0.8 to 0.9 s; it is the steer for phones of 4 and 5 GB. With those numbers in front of him Will
+  made Kirinki Global the Recommended speech model below 6 GB (Cohere Nano stays the pick from 6 GB);
+  Parakeet Redux keeps its row for the 25 European languages, Slovene among them.
 - **Recommended knows the chip.** The GGUF engines are built for the 8-bit dot-product instructions
   (`asimddp`, in cores from about 2018 on; budget phones caught up around 2020), and the app already
   reads the kernel's feature list once to refuse those models on a chip without them. The same read
