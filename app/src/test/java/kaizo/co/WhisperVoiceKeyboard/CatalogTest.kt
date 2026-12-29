@@ -31,7 +31,9 @@ class CatalogTest {
             assertTrue("${m.name} must use https", url.startsWith("https://"))
             assertTrue("${m.name} needs a 64-hex SHA-256", Regex("[0-9a-f]{64}").matches(m.sha256.orEmpty()))
             assertTrue("${m.name} needs a size", m.sizeBytes > 0)
-            assertTrue("${m.name} URL should end in its file name", url.endsWith(m.file))
+            // the file itself, or a zip the file travels inside (Kirinki's bundles); the checksum is the file's either way
+            assertTrue("${m.name} URL should end in its file name or be a zip", url.endsWith(m.file) || url.endsWith(".zip"))
+            if (url.endsWith(".zip")) assertTrue("${m.name} zip must hold a .kbin", m.file.endsWith(".kbin"))
         }
     }
 

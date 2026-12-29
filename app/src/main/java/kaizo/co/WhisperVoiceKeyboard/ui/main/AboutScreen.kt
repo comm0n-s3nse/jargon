@@ -70,6 +70,11 @@ private val CREDITS = listOf(
         "https://github.com/kaisoapbox/kaiboard", "kaiboard-bsd3.txt"
     ),
     Credit(
+        "Kirinki", "Feanor Labs", "Apache 2.0",
+        "The speech engine for Kirinki models (.kbin), such as Kirinki-Global, Cohere Transcribe 2.0 Nano distilled into 139 MB.",
+        "https://github.com/Feanor-Labs/kirinki", "kirinki-apache2.txt"
+    ),
+    Credit(
         "whisper.cpp", "Georgi Gerganov and the ggml authors", "MIT",
         "The speech recognition engine for Whisper models.",
         "https://github.com/ggerganov/whisper.cpp", "whispercpp-mit.txt"

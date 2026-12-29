@@ -12,7 +12,7 @@ import java.nio.ByteOrder
  * - whisper.cpp reads its own `.bin` files.
  * - parakeet.cpp, transcribe.cpp and llama.cpp all read GGUF files, so the extension cannot tell them apart.
  */
-enum class ModelEngine { WHISPER_CPP, PARAKEET_CPP, TRANSCRIBE_CPP, LLAMA_CPP }
+enum class ModelEngine { WHISPER_CPP, PARAKEET_CPP, TRANSCRIBE_CPP, LLAMA_CPP, KIRINKI }
 
 /** general.architecture values of text language models (llama.cpp's); any other GGUF is a speech model. */
 val LLM_ARCHITECTURES = setOf(
@@ -37,6 +37,7 @@ data class GgufInfo(
  * does not know the architecture. A file the catalog knows is run by the engine the catalog names.
  */
 fun engineFor(fileName: String, gguf: GgufInfo?): ModelEngine? = when {
+    fileName.endsWith(".kbin", ignoreCase = true) -> ModelEngine.KIRINKI // Feanor Labs' container, its own runtime
     !fileName.endsWith(".gguf", ignoreCase = true) -> ModelEngine.WHISPER_CPP
     gguf == null -> null // unreadable or damaged header
     catalogFor(fileName) != null -> catalogFor(fileName)!!.engine

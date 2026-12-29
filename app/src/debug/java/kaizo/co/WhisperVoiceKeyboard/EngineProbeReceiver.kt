@@ -10,6 +10,7 @@ import com.transcribecpp.LangIdContext
 import com.parakeetcpp.ParakeetContext
 import com.transcribecpp.TranscribeContext
 import com.whispercpp.whisper.WhisperContext
+import kaizo.co.WhisperVoiceKeyboard.engine.KirinkiEngine
 import kaizo.co.WhisperVoiceKeyboard.engine.ParakeetEngine
 import kaizo.co.WhisperVoiceKeyboard.engine.SpeechEngine
 import kaizo.co.WhisperVoiceKeyboard.engine.TranscribeEngine
@@ -72,6 +73,7 @@ class EngineProbeReceiver : BroadcastReceiver() {
                         ModelEngine.WHISPER_CPP -> WhisperEngine(WhisperContext.createContextFromFile(path))
                         ModelEngine.PARAKEET_CPP -> ParakeetEngine(ParakeetContext.load(path))
                         ModelEngine.TRANSCRIBE_CPP -> TranscribeEngine(TranscribeContext.load(path, threads))
+                        ModelEngine.KIRINKI -> KirinkiEngine(com.kirinki.KirinkiContext.load(path, threads), kaizo.co.WhisperVoiceKeyboard.models.languagesOf(file.name, null))
                         ModelEngine.LLAMA_CPP -> throw IllegalStateException("handled above")
                     }
                     loaded += file.name to speech

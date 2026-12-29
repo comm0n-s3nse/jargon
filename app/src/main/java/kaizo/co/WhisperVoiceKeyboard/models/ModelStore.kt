@@ -9,6 +9,8 @@ import com.parakeetcpp.ParakeetContext
 import com.transcribecpp.TranscribeContext
 import kaizo.co.WhisperVoiceKeyboard.engine.TranscribeEngine
 import com.whispercpp.whisper.WhisperContext
+import kaizo.co.WhisperVoiceKeyboard.engine.KirinkiEngine
+import com.kirinki.KirinkiContext
 import kaizo.co.WhisperVoiceKeyboard.engine.ParakeetEngine
 import kaizo.co.WhisperVoiceKeyboard.engine.SpeechEngine
 import kaizo.co.WhisperVoiceKeyboard.engine.WhisperEngine
@@ -61,7 +63,7 @@ fun languagesFor(model: ModelEntry?): List<Pair<String, String>> {
     return listed.distinct().map { it to languageName(it) }.sortedBy { it.second }
 }
 
-enum class ModelFormat { WHISPER_GGML, GGUF, UNKNOWN }
+enum class ModelFormat { WHISPER_GGML, GGUF, KBIN, UNKNOWN }
 
 /** What a model file is, from its first four bytes. */
 fun detectFormat(head: ByteArray): ModelFormat = when {
@@ -71,6 +73,9 @@ fun detectFormat(head: ByteArray): ModelFormat = when {
         head[2] == 0x67.toByte() && head[3] == 0x67.toByte() -> ModelFormat.WHISPER_GGML
     head[0] == 'G'.code.toByte() && head[1] == 'G'.code.toByte() &&
         head[2] == 'U'.code.toByte() && head[3] == 'F'.code.toByte() -> ModelFormat.GGUF
+    // Kirinki's .kbin container: "KBIN"
+    head[0] == 'K'.code.toByte() && head[1] == 'B'.code.toByte() &&
+        head[2] == 'I'.code.toByte() && head[3] == 'N'.code.toByte() -> ModelFormat.KBIN
     else -> ModelFormat.UNKNOWN
 }
 
@@ -83,12 +88,16 @@ fun safeModelFileName(display: String?): String {
 
 /** "ggml-small-q5_1.bin" -> "small-q5_1" */
 fun labelFor(fileName: String): String =
-    fileName.removeSuffix(".bin").removeSuffix(".gguf").removePrefix("ggml-")
+    fileName.removeSuffix(".bin").removeSuffix(".gguf").removeSuffix(".kbin").removePrefix("ggml-")
 
 /** Gives [name] the extension its format uses: .gguf for GGUF, .bin for whisper's ggml. */
 fun withExtensionFor(name: String, format: ModelFormat): String {
-    val stem = name.removeSuffix(".bin").removeSuffix(".gguf")
-    return stem + if (format == ModelFormat.GGUF) ".gguf" else ".bin"
+    val stem = name.removeSuffix(".bin").removeSuffix(".gguf").removeSuffix(".kbin")
+    return stem + when (format) {
+        ModelFormat.GGUF -> ".gguf"
+        ModelFormat.KBIN -> ".kbin"
+        else -> ".bin"
+    }
 }
 
 /** whisper's English-only models are named like "tiny.en" or "small.en-q5_1". */
@@ -145,7 +154,11 @@ data class ModelEntry(
     val languages: List<String> = emptyList(), // languages the model supports, when its file says
 ) {
     val label get() = labelFor(fileName)
-    val format get() = if (fileName.endsWith(".gguf", ignoreCase = true)) ModelFormat.GGUF else ModelFormat.WHISPER_GGML
+    val format get() = when {
+        fileName.endsWith(".gguf", ignoreCase = true) -> ModelFormat.GGUF
+        fileName.endsWith(".kbin", ignoreCase = true) -> ModelFormat.KBIN
+        else -> ModelFormat.WHISPER_GGML
+    }
     val englishOnly get() = engine == ModelEngine.WHISPER_CPP && isEnglishOnly(fileName)
 
     /** Canary can translate speech into other languages; the setting only appears for such models. */
@@ -187,7 +200,7 @@ class ModelStore(private val context: Context) {
 
     /** The names of the models packed inside this copy of the app (none in the no-model build). */
     private fun bundledNames(): List<String> =
-        (context.assets.list("models") ?: emptyArray()).filter { it.endsWith(".bin") || it.endsWith(".gguf") }
+        (context.assets.list("models") ?: emptyArray()).filter { it.endsWith(".bin") || it.endsWith(".gguf") || it.endsWith(".kbin") }
 
     /**
      * Copies the models packed inside the app into the model folder, once, so they live beside the
@@ -212,7 +225,7 @@ class ModelStore(private val context: Context) {
     fun needsBundledUpdate(): Boolean = bundledNames().any { !File(dir, it).isFile }
 
     fun listAll(): List<ModelEntry> {
-        val added = dir.listFiles { f -> f.isFile && (f.name.endsWith(".bin") || f.name.endsWith(".gguf")) }
+        val added = dir.listFiles { f -> f.isFile && (f.name.endsWith(".bin") || f.name.endsWith(".gguf") || f.name.endsWith(".kbin")) }
             .orEmpty().sortedBy { it.name }
             .mapNotNull { f ->
                 val info = headerOf(f)
@@ -258,6 +271,8 @@ class ModelStore(private val context: Context) {
             ParakeetEngine(ParakeetContext.load(File(dir, entry.fileName).absolutePath))
         ModelEngine.TRANSCRIBE_CPP ->
             TranscribeEngine(TranscribeContext.load(File(dir, entry.fileName).absolutePath, threads))
+        ModelEngine.KIRINKI ->
+            KirinkiEngine(KirinkiContext.load(File(dir, entry.fileName).absolutePath, threads), languagesOf(entry.fileName, null))
         ModelEngine.LLAMA_CPP -> throw IllegalArgumentException("${entry.fileName} is a translator, not a speech model")
     }
 
@@ -300,14 +315,14 @@ class ModelStore(private val context: Context) {
                     read += n
                 }
                 val format = detectFormat(head)
-                if (format == ModelFormat.GGUF && !CpuFeatures.supportsGguf()) {
+                if ((format == ModelFormat.GGUF || format == ModelFormat.KBIN) && !CpuFeatures.supportsGguf()) {
                     throw ModelImportException(
                         "This phone's processor is too old to run these models. Whisper models work on every phone."
                     )
                 }
                 if (format == ModelFormat.UNKNOWN) {
                     throw ModelImportException(
-                        "That isn't a model file this keyboard can run (a whisper.cpp .bin or a parakeet .gguf)."
+                        "That isn't a model file this keyboard can run (a whisper.cpp .bin, a .gguf, or a Kirinki .kbin)."
                     )
                 }
                 if (size > 0 && dir.usableSpace < size + 50L * 1024 * 1024) {
@@ -317,7 +332,7 @@ class ModelStore(private val context: Context) {
                 var name = stem
                 var n = 2
                 while (File(dir, name).exists()) {
-                    name = withExtensionFor(stem.removeSuffix(".bin").removeSuffix(".gguf") + "-$n", format)
+                    name = withExtensionFor(stem.removeSuffix(".bin").removeSuffix(".gguf").removeSuffix(".kbin") + "-$n", format)
                     n++
                 }
                 val part = File(dir, "$name.part")

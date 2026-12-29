@@ -49,6 +49,7 @@ private const val PARAKEET_JA_RAM_MB = 950
 // Q8_0, 4 threads: 824 to 859 MB, less the app's own 260 MB (2026-12-22, build 30). transcribe.cpp 0.6.0
 // maps the file into memory, so most of this is file-backed pages the phone can drop and read again.
 private const val COHERE_NANO_RAM_MB = 600
+private const val KIRINKI_RAM_MB = 220 // the runtime's own process on the ThinkPhone, 71 clips, 4 threads: 213 MB resident, 221 MB peak (2026-12-28)
 // peak resident memory of the app process on a OnePlus 15 with only the translator loaded, after two
 // translations: 3.2 GB, less the app's own 0.3 GB (Q4_K_M, 1024-token context, 512 batch, 4 threads)
 private const val QWEN3_4B_RAM_MB = 2900
@@ -162,6 +163,25 @@ val CATALOG = listOf(
         sizeBytes = 527_797_280,
         note = "Needs a phone from about 2019 or newer.",
         engine = ModelEngine.TRANSCRIBE_CPP,
+    ),
+    CatalogModel(
+        id = "kirinki-global", name = "Kirinki Global", by = "Feanor Labs",
+        file = "kirinki-global-v1.kbin", ramMb = KIRINKI_RAM_MB,
+        summary = "Cohere Nano's ears in 139 MB: English, Japanese, Portuguese and 9 more",
+        // measured 2026-12-28 (kaiboard-out/bench/ears-pass-2026-12-24/README.md, Kirinki section)
+        about = "Cohere Transcribe 2.0 Nano distilled by Feanor Labs into a quarter of the size, with the " +
+            "same 12 languages that matter most here (Dutch and Greek dropped; no Slovene). On our street " +
+            "clips it made 9.8% word errors in English against Nano's 8.5%, 14.6% in Portuguese against " +
+            "14.7%, and slightly fewer character errors than Nano in Japanese; on a 2022 phone it heard a " +
+            "13-second clip in 0.8 s using about 220 MB of memory. It tells the 12 languages apart itself " +
+            "and takes no vocabulary. Downloaded as a 133 MB zip.",
+        credit = "Kirinki-Global by Feanor Labs, Apache 2.0, a distillation of Cohere Transcribe 2.0 Nano by Cohere (Apache 2.0).",
+        url = "$HF/FeanorLabs/Kirinki-Global/resolve/main/portable/kirinki-global-v1.zip",
+        sha256 = "d306e155b15787e1377e360eee16c978c4688ed9dd666cf6cd9229a87d32049e", // of the .kbin inside, as its manifest states
+        sizeBytes = 138_551_104,
+        note = "Needs a phone from about 2019 or newer.",
+        engine = ModelEngine.KIRINKI,
+        languages = listOf("en", "es", "fr", "de", "it", "pt", "pl", "zh", "ja", "ko", "ar", "vi"),
     ),
     CatalogModel(
         id = "parakeet-redux", name = "Parakeet Redux", by = "Moondream",

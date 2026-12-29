@@ -76,7 +76,20 @@ class ModelDownloader(private val context: Context, private val store: ModelStor
         val pfd: ParcelFileDescriptor = dm.openDownloadedFile(id)
         try {
             val entry = ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
-                store.installVerified(input, m.file, requireNotNull(m.sha256), m.sizeBytes, onProgress)
+                if (m.url.orEmpty().endsWith(".zip")) {
+                    // the file travels inside a zip (Kirinki's bundles): find it and check the file itself
+                    val zip = java.util.zip.ZipInputStream(java.io.BufferedInputStream(input))
+                    var found = false
+                    while (true) {
+                        val e = zip.nextEntry ?: break
+                        if (!e.isDirectory && e.name.substringAfterLast('/') == m.file) { found = true; break }
+                        zip.closeEntry()
+                    }
+                    if (!found) throw ModelImportException("The download did not contain ${m.file}.")
+                    store.installVerified(zip, m.file, requireNotNull(m.sha256), m.sizeBytes, onProgress)
+                } else {
+                    store.installVerified(input, m.file, requireNotNull(m.sha256), m.sizeBytes, onProgress)
+                }
             }
             return entry
         } finally {

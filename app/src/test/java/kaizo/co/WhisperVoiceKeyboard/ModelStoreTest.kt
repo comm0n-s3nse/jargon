@@ -13,6 +13,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kaizo.co.WhisperVoiceKeyboard.models.engineFor
+import kaizo.co.WhisperVoiceKeyboard.models.ModelEngine
+import kaizo.co.WhisperVoiceKeyboard.models.withExtensionFor
+import kaizo.co.WhisperVoiceKeyboard.models.languagesOf
 import org.junit.Test
 
 class ModelStoreTest {
@@ -150,5 +154,14 @@ class CpuFeaturesTest {
     fun missingOrUnreadableInfoIsEmptyNotACrash() {
         assertTrue(kaizo.co.WhisperVoiceKeyboard.models.parseCpuFeatures("").isEmpty())
         assertTrue(kaizo.co.WhisperVoiceKeyboard.models.parseCpuFeatures("processor : 0").isEmpty())
+    }
+
+    @Test
+    fun aKirinkiFileIsItsOwnFormatAndEngine() {
+        assertEquals(ModelFormat.KBIN, detectFormat("KBIN\u0001\u0000".toByteArray(Charsets.ISO_8859_1)))
+        assertEquals(ModelEngine.KIRINKI, engineFor("kirinki-global-v1.kbin", null))
+        assertEquals("kirinki-global-v1", labelFor("kirinki-global-v1.kbin"))
+        assertEquals("model.kbin", withExtensionFor("model.bin", ModelFormat.KBIN))
+        assertEquals(listOf("en", "es", "fr", "de", "it", "pt", "pl", "zh", "ja", "ko", "ar", "vi"), languagesOf("kirinki-global-v1.kbin", null))
     }
 }

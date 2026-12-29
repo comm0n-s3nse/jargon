@@ -10,3 +10,6 @@
 [submodule "llama.cpp"]
 	path = llama.cpp
 	url = https://github.com/ggml-org/llama.cpp.git
+[submodule "kirinki"]
+	path = kirinki-sdk
+	url = https://github.com/Feanor-Labs/kirinki.git

@@ -137,6 +137,18 @@ it can sit next to the Play or F-Droid app.
   keeps its built-in standing beside the downloaded models, so from 1.4 on every update is the 15 MB
   no-model APK for everyone; only a 1.3 copy's one step to 1.4 still takes the 54 MB file, since 1.3
   never unpacked and would otherwise lose Whisper Tiny.
+- **A fifth engine: Kirinki (1.4).** Feanor Labs' Kirinki-Global is Cohere Transcribe 2.0 Nano
+  distilled with quantization-aware training into a 139 MB `.kbin`, and on our street clips it is a
+  point behind Nano in English, level in Portuguese and a touch ahead in Japanese, from a quarter of
+  the memory at twice the speed (kaiboard-out/bench/ears-pass-2026-12-24/README.md). It runs only in
+  its own C++20/NEON runtime, so that runtime is the fifth engine: `kirinki-sdk` (their repository,
+  Apache 2.0) built as a static library behind a JNI layer in the `kirinki` module, like the other four.
+  Its Android build compiles for plain armv8-a and relies on function attributes for the half-precision
+  kernels, which NDK 25's compiler does not honour, so the module raises the baseline to fp16 and
+  dot-product, which every phone that runs the GGUF engines has (the same check gates both). The
+  download is a zip around the file, so the downloader learned to look inside one. Kirinki takes no
+  vocabulary; fillers are kept (its verbatim mode), as elsewhere. Not recommended anywhere yet: the
+  in-app numbers come first.
 - **Recommended knows the chip.** The GGUF engines are built for the 8-bit dot-product instructions
   (`asimddp`, in cores from about 2018 on; budget phones caught up around 2020), and the app already
   reads the kernel's feature list once to refuse those models on a chip without them. The same read
@@ -354,6 +366,8 @@ Offered for download in Settings, not bundled:
 - **parakeet.cpp** by its authors, MIT.
 - **Fluid Speech Mini** by FluidVoice Labs, CC BY 4.0, built on NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0).
 - **Canary 180M Flash** and **Canary 1B v2** by NVIDIA, CC BY 4.0, converted by handy-computer.
+- **Kirinki** (the runtime) and **Kirinki-Global** (the model) by Feanor Labs, Apache 2.0; the model is a
+  distillation of Cohere Transcribe 2.0 Nano by Cohere, Apache 2.0.
 - **Parakeet TDT-CTC 0.6B Japanese** by NVIDIA, CC BY 4.0, converted for parakeet.cpp by kun432.
 - **llama.cpp** by Georgi Gerganov and contributors, MIT (the translator's engine).
 - **Qwen3-4B-Instruct-2507** by Alibaba Cloud, Apache 2.0, quantized by Unsloth.
