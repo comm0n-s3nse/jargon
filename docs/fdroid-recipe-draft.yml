@@ -112,7 +112,33 @@ Builds:
       - llama.cpp/docs
     ndk: r25c
 
+  - versionName: '1.4'
+    versionCode: 6
+    commit: v1.4
+    subdir: app
+    submodules: true
+    sudo:
+      - apt-get update
+      - apt-get install -y cmake
+    gradle:
+      - yes
+    # five engines as submodules now (kirinki-sdk joined); the trees the app never builds go before the scan
+    scandelete:
+      - whisper.cpp/models
+      - whisper.cpp/examples
+      - whisper.cpp/bindings
+      - llama.cpp/models
+      - llama.cpp/examples
+      - llama.cpp/tools
+      - llama.cpp/gguf-py
+      - llama.cpp/docs
+      - kirinki-sdk/assets
+      - kirinki-sdk/benchmarks
+      - kirinki-sdk/Tests
+      - kirinki-sdk/python
+    ndk: r25c
+
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: '1.3'
-CurrentVersionCode: 5
+CurrentVersion: '1.4'
+CurrentVersionCode: 6

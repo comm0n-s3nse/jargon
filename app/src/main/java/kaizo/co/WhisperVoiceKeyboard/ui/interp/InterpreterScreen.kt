@@ -90,7 +90,8 @@ fun InterpreterScreen(s: InterpreterSession, onSettings: () -> Unit) {
                 else -> OneScreen(s, onSettings, onSets = { showSets = true })
             }
             s.notice?.let { text ->
-                LaunchedEffect(text) { delay(3500); s.clearNotice() }
+                // about as long as it takes to read: 0.8 s plus 40 ms a character, 1.2 to 3.5 s
+                LaunchedEffect(text) { delay((800 + 40L * text.length).coerceIn(1200, 3500)); s.clearNotice() }
                 Text(
                     text,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,

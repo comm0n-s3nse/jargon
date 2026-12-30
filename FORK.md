@@ -154,6 +154,9 @@ it can sit next to the Play or F-Droid app.
   0.8 to 0.9 s; it is the steer for phones of 4 and 5 GB. With those numbers in front of him Will
   made Kirinki Global the Recommended speech model below 6 GB (Cohere Nano stays the pick from 6 GB);
   Parakeet Redux keeps its row for the 25 European languages, Slovene among them.
+- **Notices stay as long as they take to read (1.4).** 0.8 s plus 40 ms a character, between 1.2 and
+  3.5 s, in the keyboard and the Interpreter alike: "Nothing heard" 1.3 s, "Nothing recognized, try
+  again" 2 s, the longer ones about three. Will found the fixed 3.2 s uncomfortable.
 - **Recommended knows the chip.** The GGUF engines are built for the 8-bit dot-product instructions
   (`asimddp`, in cores from about 2018 on; budget phones caught up around 2020), and the app already
   reads the kernel's feature list once to refuse those models on a chip without them. The same read

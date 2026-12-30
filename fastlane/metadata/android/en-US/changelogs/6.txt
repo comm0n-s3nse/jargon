@@ -1,0 +1,7 @@
+• Six more Interpreter pairs: English with Portuguese, Spanish, French, German, Italian and Slovene, translated by Hy-MT3 1.8B (level with a 4B model on 40 Portuguese sentences, in a fifth of the time)
+• A fifth engine: Kirinki Global, Cohere Nano distilled into 139 MB. Nano's accuracy in English, Portuguese and Japanese from a quarter of the memory; the recommended model below 6 GB. A Light English ⇄ Japanese set runs in about 1.2 GB
+• Updates without the browser: About downloads the release, checks it against the published checksum and your copy's signing key, and opens the installer. 15 MB per update from now on (this first one from 1.3 is 54 MB)
+• The welcome sizes up the phone: thread count timed in two seconds with no model, memory read, chip checked
+• The words decide which language was spoken; a pair of Latin-script languages no longer needs the audio detector
+• Settings trimmed; a language-pair menu on the Interpreter card; tutorial step for the twin-arrow key
+• Fixes: a dictation that continues a sentence stays lowercase; "smily face" makes the emoji; "Nothing heard" and "Nothing recognized" linger less

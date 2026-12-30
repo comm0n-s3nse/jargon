@@ -862,7 +862,8 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
     // so here, so a silent failure has a name the person can report; the log gets it too.
     var popup by mutableStateOf<String?>(null)
     private var noticeJob: Job? = null
-    fun showNotice(text: String, ms: Long = 3200) {
+    /** A notice stays about as long as it takes to read: 0.8 s plus 40 ms a character, 1.2 to 3.5 s (or [ms] when given). */
+    fun showNotice(text: String, ms: Long = (800 + 40L * text.length).coerceIn(1200, 3500)) {
         Log.w(LOG_TAG, "notice: $text")
         popup = text
         noticeJob?.cancel()
@@ -1012,8 +1013,7 @@ class VoiceKeyboardInputMethodService : InputMethodService(), LifecycleOwner,
                     else -> R.string.notice_nothing_recognized
                 }
                 printMessage("No speech heard\n")
-                // two words read in a blink; the longer notices keep the usual stay
-                showNotice(getString(why), if (why == R.string.notice_nothing_heard) 1200 else 3200)
+                showNotice(getString(why)) // stays as long as it takes to read
                 canTranscribe = true
                 return
             }
